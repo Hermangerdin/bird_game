@@ -3,4 +3,4 @@
 __pycache__/
 *.py[cod]
 output/
-.models/bird_mixit/.models/perch_v2/
+.models/bird_mixit/.venv-denoise/

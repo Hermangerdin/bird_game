@@ -245,7 +245,6 @@ def write_credits(
     results: Iterable[FileResult],
     licences: dict[str, dict[str, str]],
     path: Path,
-    changes: str = CHANGES_TEXT,
 ) -> None:
     """Write one credit line per exported file; unknown licences are marked."""
     fieldnames = [
@@ -275,6 +274,6 @@ def write_credits(
                     "länk": recording.xeno_canto_url or "",
                     "inspelare": licence.get("recordist", "") or "OKÄND, kontrollera",
                     "licens": licence.get("licence", "") or "OKÄND, kontrollera",
-                    "ändringar": changes,
+                    "ändringar": CHANGES_TEXT,
                 }
             )

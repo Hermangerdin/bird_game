@@ -1,8 +1,7 @@
 # Kvitter
 
-Fristående Windows-mapp för att separera fågelljud med Bird-MixIT, hitta rätt
-fågel i spåren, rensa bort bakgrundsljud och klippa ihop minst 10 sekunder av
-fågeln med samma ljudstyrka som alla andra ljud.
+Fristående Windows-mapp för att separera fågelljud med Bird-MixIT och redigera
+ett sammanhängande ljudurval.
 
 ## Krav
 
@@ -25,37 +24,68 @@ avsluta servern. Nästa start använder samma miljö och går snabbare.
 1. Välj medföljande testinspelning, ladda upp en egen ljudfil eller välj
    **Välj från mapp** och klistra in sökvägen till en mapp med ljudfiler.
 2. Spela upp originalet och kör **Separera inspelningen**. Första gången behöver
-   du hämta Bird-MixIT-modellen. Spåren sparas och återanvänds nästa gång samma
-   fil öppnas.
-3. **Hitta fågeln i spåren.** Artmodellen lyssnar efter fågeln i vart och ett av
-   de fyra spåren och sorterar dem: tydligast målfågel och minst av andra fåglar
-   samtidigt kommer först och väljs automatiskt. Fågeln läses från filnamnet;
-   annars skriver du det latinska namnet. Första gången hämtar du artmodellen
-   med **Hämta artmodellen**. Utan artmodellen väljer du spår själv.
-4. **Rensa bort bakgrundsljud.** Ett högpassfilter tar bort lågt muller (vind,
-   trafik). Gränsen föreslås efter fågeln: lägre för fåglar med låg röst som
-   uggla, svan och duva. Brusreduceringen dämpar jämnt brus och mäter bruset där
-   ingen fågel hörs. Lyssna på spåret före och efter rensningen; båda spelas med
-   samma ljudstyrka.
-5. **Automatiskt klipp.** Appen väljer de delar där fågeln hörs tydligast, helst
-   utan andra fåglar, tills klippet är minst 10 sekunder (högst 20). Skarvarna
-   läggs i pauser mellan fraserna och får mjuka övergångar.
-6. **Eget klipp.** Dra över vågformen för att markera en del och välj
-   **Lägg till markerad del**. Lägg till fler delar, ändra ordningen med ↑ och ↓
-   eller ta bort med ✕. **Börja från det automatiska klippet** kopierar de
-   automatiska delarna så att du kan justera dem. På vågformen visas dina delar
-   i orange och de automatiska i blått. Utan tillagda delar är ditt klipp den
-   markerade delen.
-7. **Jämför och spara.** Det automatiska klippet och ditt klipp spelas bredvid
-   varandra med samma rensning och samma ljudstyrka. Välj att spara det
-   automatiska, ditt eget eller båda. Ljuden normaliseras till målnivån när de
-   sparas.
+   du hämta Bird-MixIT-modellen.
+3. Välj originalinspelningen eller ett av de fyra uppskattade modellspåren.
+4. **Rensa ljudet (valfritt).** Slå på de rensningssteg du vill använda, se
+   nedan. Varje påslaget steg har en **Före**- och en **Efter**-spelare.
+5. Välj **Normalisera** för att ställa den upplevda ljudstyrkan till målnivån
+   (standard -20 LUFS) och begränsa topparna till -1 dBTP. Appen varnar om
+   originalet verkar klippt eller om topparna behövde begränsas kraftigt.
+6. Dra över vågformen för att markera en sammanhängande del. Använd verktygsfältet
+   för att zooma och panorera, eller ange exakta start- och sluttider.
+7. Spela upp originalet och det valda modellspåret bredvid varandra. Båda
+   förhandsvisningarna använder samma tidsgränser. Spara det redigerade ljudet
+   som WAV. Den markerade delen normaliseras till målnivån när den sparas, så att
+   alla sparade ljud låter lika starka. Sparmappen och filnamnet kan ändras.
 
-**Kvalitetskontroll.** Efter rensningen jämför artmodellen hur tydligt den hör
-fågeln före och efter. Blir fågeln klart svårare att höra (mer än 20 % sämre)
-används ljudet utan rensning, och appen säger till.
+Originalinspelningen ändras inte. Waveform-editorn arbetar på det valda
+ljudspåret, antingen originalinspelningen eller ett Bird-MixIT-spår. Markeringen
+begränsas till den tid som finns i både originalet och det valda spåret.
 
-Originalinspelningen ändras aldrig.
+## Rensa ljudet
+
+Efter separeringen finns fem rensningssteg. Alla är avstängda från början.
+Varje steg har en ⓘ-knapp med en förklaring, och **ⓘ Så gör du** överst
+förklarar hela kedjan.
+
+Stegen körs alltid i den här ordningen, och varje steg arbetar på resultatet
+från stegen ovanför. Före-spelaren i ett steg är alltså efter-ljudet från
+steget innan. Det rensade ljudet används sedan för normalisering, markering
+och sparande.
+
+1. **Fullbandsåteruppbyggnad.** Det valda Bird-MixIT-spåret används som filter
+   på originalinspelningen. Ljudet får originalets samplingsfrekvens
+   (till exempel 44,1 eller 48 kHz) och kanaler i stället för modellens
+   22 kHz mono, och fågeln behåller sin naturliga klang.
+2. **Högpassfilter.** Tar bort muller under en gränsfrekvens. Förslaget följer
+   fågeln: 150–400 Hz för fåglar med låg röst, annars 600 Hz.
+3. **Biodenoising (neuralt).** Earth Species Projects brusfilter för djurljud
+   (MIT-licens). Kräver en engångsinstallation, se nedan.
+4. **Spektral gating (noisereduce).** Sänker jämnt sus. Styrkan är hur stor del
+   av bruset som tas bort.
+5. **Blanda in originalet.** Lägger tillbaka lite av originalet under det
+   rensade ljudet, till exempel -18 dB, så att artefakter döljs.
+
+Fullbandsåteruppbyggnad och blandning fungerar bara med ett separerat spår,
+inte när originalinspelningen är vald.
+
+**Samma inställningar för alla ljud.** De val du gör gäller för alla spår och
+alla ljud tills du ändrar dem, så en hel mapp kan rensas på samma sätt.
+Klarmarkeringen sparar vilka steg som användes.
+
+**Arbetssätt.** Slå på ett steg i taget, jämför före och efter och behåll det
+bara om fågeln låter bättre. En bra start är fullband, högpass, gating
+50–70 % och blandning -20 dB. Låter fågeln metallisk, tunn eller "bubblig",
+sänk eller stäng av det senaste steget.
+
+### Installera Biodenoising
+
+Biodenoising behöver PyTorch och körs därför i en egen miljö, precis som
+Bird-MixIT. Dubbelklicka en gång på `setup_denoise.bat` i Kvitter-mappen
+(cirka 1 GB). Ladda sedan om sidan i appen. Första gången steget används
+hämtas modellen (cirka 72 MB) och sparas i PyTorch-cachen. Modellen arbetar
+med 16 kHz; över 8 kHz används samma dämpning som i modellens övre band, så
+höga toner finns kvar.
 
 ## Samma ljudstyrka för alla ljud
 
@@ -83,21 +113,8 @@ i `out/kvitter_status.json` tillsammans med en kontrollsumma (SHA-256) av
 originalfilen och namnet på den sparade filen. Nästa gång samma mapp öppnas
 visas bockarna igen. En bock försvinner om originalfilen byts ut eller om den
 sparade filen tas bort från `out`. Klarmarkeringen kan tas bort med
-**Ta bort klarmarkering**. Att normalisera hela mappen eller göra automatiska
-klipp för hela mappen markerar aldrig något som klart.
-
-Under **Automatiska klipp för hela mappen** separeras, rensas och klipps alla
-ljud som inte är klara, med samma inställningar som det automatiska klippet.
-Klippen sparas som `…_auto.wav` i `out` tillsammans med:
-
-- `auto_review.csv`: granskningslista med valt spår, modellens säkerhet,
-  längd, ljudstyrka och status. **Kontrollera** betyder till exempel att
-  klippet är kortare än 10 sekunder, att modellen är osäker, att andra fåglar
-  hörs i spåret eller att rensningen togs bort.
-- `auto_credits.csv`: som `credits.csv`, med ändringarna för klippen.
-
-Lyssna sedan igenom ljuden ett i taget och spara de du godkänner med
-klarmarkering.
+**Ta bort klarmarkering**. Att normalisera hela mappen markerar aldrig något
+som klart.
 
 Under **Normalisera hela mappen** sparas alla filer som WAV med samma
 ljudstyrka i `out`. Där skrivs också:
@@ -138,26 +155,11 @@ Modellen och vikterna tillhandahålls av
 [Google Research Sound Separation](https://github.com/google-research/sound-separation/tree/master/models/bird_mixit)
 under Apache-2.0-licensen. Modellen hämtas inte med programfilerna.
 
-## Artmodellen (Perch v2)
-
-Kvitter använder Googles fågelmodell
-[Perch v2](https://www.kaggle.com/models/google/bird-vocalization-classifier)
-under Apache-2.0-licensen, som tillåter kommersiellt bruk. Appen använder en
-ONNX-version av modellens västpalearktiska del (alla europeiska fåglar, cirka
-90 MB) från
-[tphakala/Perch-v2-Models](https://huggingface.co/tphakala/Perch-v2-Models).
-Den hämtas bara när du väljer **Hämta artmodellen**, kontrolleras med SHA-256
-och sparas i `.models/perch_v2/`. Modellen lyssnar på 5 sekunder i taget och
-kör på vanlig processor.
-
-BirdNET används inte eftersom dess modellvikter har en icke-kommersiell licens
-(CC BY-NC-SA 4.0).
-
 ## Filer och resultat
 
 - `XC1047941 - nötskrika - Garrulus glandarius.wav`: medföljande testinspelning.
 - `output/bird_mixit/`: separerade modellspår.
-- `.venv/`, `.venv-separation/`, `.models/bird_mixit/` och `.models/perch_v2/`:
+- `.venv/`, `.venv-separation/`, `.venv-denoise/` och `.models/bird_mixit/`:
   skapas lokalt vid behov och ignoreras av Git.
 
 ## Kör tester
