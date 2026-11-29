@@ -153,16 +153,25 @@ if not separated_files:
     st.stop()
 
 source_options = [path.stem.replace("_", " ") for path in separated_files]
-selected_label = st.selectbox("Välj ett av de fyra modellspåren", source_options)
-selected_path = separated_files[source_options.index(selected_label)]
-track_id = f"{source_id}_{selected_path.stem}"
-track_bytes = selected_path.read_bytes()
-try:
-    model_audio, model_rate = load_audio(io.BytesIO(track_bytes))
-except (RuntimeError, ValueError, OSError) as error:
-    st.error(f"Kunde inte läsa det separerade ljudspåret: {error}")
-    st.stop()
+original_option = "Originalinspelning (före separering)"
+selected_label = st.selectbox(
+    "Välj ljudspår",
+    [*source_options, original_option],
+)
+if selected_label == original_option:
+    selected_track_name = "original"
+    model_audio, model_rate = original_audio, original_rate
+else:
+    selected_path = separated_files[source_options.index(selected_label)]
+    selected_track_name = selected_path.stem
+    track_bytes = selected_path.read_bytes()
+    try:
+        model_audio, model_rate = load_audio(io.BytesIO(track_bytes))
+    except (RuntimeError, ValueError, OSError) as error:
+        st.error(f"Kunde inte läsa det separerade ljudspåret: {error}")
+        st.stop()
 
+track_id = f"{source_id}_{selected_track_name}"
 processed_key = f"processed_audio_{track_id}"
 if st.session_state.get("active_track_id") != track_id:
     st.session_state["active_track_id"] = track_id
@@ -180,10 +189,10 @@ if editable_duration <= 0:
 st.subheader("3. Välj och normalisera ljudet")
 comparison_columns = st.columns(2)
 with comparison_columns[0]:
-    st.markdown("**Före normalisering**")
+    st.markdown("**Valt ljud före normalisering**")
     st.audio(audio_to_wav_bytes(model_audio, model_rate), format="audio/wav")
 with comparison_columns[1]:
-    st.markdown("**Efter normalisering**")
+    st.markdown("**Valt ljud efter normalisering**")
     if normalized:
         st.audio(audio_to_wav_bytes(processed_audio, model_rate), format="audio/wav")
     else:
@@ -221,24 +230,6 @@ if end_key not in st.session_state:
 marked_start = float(st.session_state[start_key])
 marked_end = float(st.session_state[end_key])
 
-mode_key = f"waveform_mode_{track_id}"
-if mode_key not in st.session_state:
-    st.session_state[mode_key] = "select"
-mode_controls = st.columns(3)
-for column, (mode, label) in zip(
-    mode_controls,
-    (("select", "Markera"), ("zoom", "Zooma"), ("pan", "Panorera")),
-):
-    with column:
-        if st.button(
-            label,
-            key=f"{mode_key}_{mode}",
-            type="primary" if st.session_state[mode_key] == mode else "secondary",
-            use_container_width=True,
-        ):
-            st.session_state[mode_key] = mode
-            st.rerun()
-
 plot_step = max(1, len(processed_audio) // MAX_WAVEFORM_POINTS)
 plot_audio = processed_audio[::plot_step, 0]
 plot_times = np.arange(len(plot_audio)) * plot_step / model_rate
@@ -266,17 +257,84 @@ for boundary, label in ((marked_start, "Start"), (marked_end, "Slut")):
         annotation_position="top",
         layer="below",
     )
+figure.add_annotation(
+    x=1,
+    y=1.16,
+    xref="paper",
+    yref="paper",
+    text="Läge: Markera",
+    showarrow=False,
+    xanchor="right",
+    yanchor="top",
+    bgcolor="#fff3cd",
+    bordercolor="#b38200",
+    borderwidth=1,
+    font={"color": "#674d00", "size": 12},
+)
 figure.update_layout(
     height=300,
-    margin={"l": 35, "r": 20, "t": 15, "b": 35},
+    margin={"l": 35, "r": 20, "t": 50, "b": 35},
     xaxis_title="Tid (sekunder)",
     yaxis_title="Amplitudi",
-    dragmode=st.session_state[mode_key],
+    dragmode="select",
     selectdirection="h",
     showlegend=False,
     uirevision=track_id,
+    updatemenus=[
+        {
+            "type": "buttons",
+            "direction": "right",
+            "showactive": True,
+            "active": 0,
+            "x": 0,
+            "xanchor": "left",
+            "y": 1.16,
+            "yanchor": "top",
+            "bgcolor": "#f0f3f5",
+            "bordercolor": "#8a949b",
+            "borderwidth": 1,
+            "pad": {"l": 4, "r": 4, "t": 2, "b": 2},
+            "buttons": [
+                {
+                    "label": "Markera",
+                    "method": "relayout",
+                    "args": [
+                        {
+                            "dragmode": "select",
+                            "annotations[2].text": "Läge: Markera",
+                        }
+                    ],
+                },
+                {
+                    "label": "Zooma",
+                    "method": "relayout",
+                    "args": [
+                        {
+                            "dragmode": "zoom",
+                            "annotations[2].text": "Läge: Zooma",
+                        }
+                    ],
+                },
+                {
+                    "label": "Panorera",
+                    "method": "relayout",
+                    "args": [
+                        {
+                            "dragmode": "pan",
+                            "annotations[2].text": "Läge: Panorera",
+                        }
+                    ],
+                },
+            ],
+        }
+    ],
 )
-figure.update_xaxes(range=[0, editable_duration], fixedrange=False)
+x_axis_range_key = f"waveform_x_axis_initialized_{track_id}"
+if x_axis_range_key not in st.session_state:
+    figure.update_xaxes(range=[0, editable_duration])
+    st.session_state[x_axis_range_key] = True
+figure.update_xaxes(fixedrange=False, uirevision=track_id)
+figure.update_yaxes(fixedrange=True, uirevision=track_id)
 waveform_columns = st.columns([1, 3])
 with waveform_columns[0]:
     st.markdown("**Spela markerad del**")
@@ -287,32 +345,39 @@ with waveform_columns[0]:
         st.audio(audio_to_wav_bytes(marked_clip, model_rate), format="audio/wav")
     else:
         st.caption("Markera en del av vågformen för att spela upp den.")
+
+chart_key = f"waveform_{track_id}"
+
+
+def update_waveform_selection() -> None:
+    selection = st.session_state[chart_key].selection
+    bounds = selection_time_bounds(selection)
+    if bounds is None:
+        return
+
+    start, end = bounds
+    selection_signature = (round(start, 6), round(end, 6))
+    if end - start < 1 / model_rate:
+        return
+
+    signature_key = f"selection_signature_{track_id}"
+    if st.session_state.get(signature_key) == selection_signature:
+        return
+
+    st.session_state["selection_start"] = max(0.0, min(start, editable_duration))
+    st.session_state["selection_end"] = max(0.0, min(end, editable_duration))
+    st.session_state[start_key] = st.session_state["selection_start"]
+    st.session_state[end_key] = st.session_state["selection_end"]
+    st.session_state[signature_key] = selection_signature
+
 with waveform_columns[1]:
-    chart_event = st.plotly_chart(
+    st.plotly_chart(
         figure,
-        key=f"waveform_{track_id}",
-        on_select="rerun",
+        key=chart_key,
+        on_select=update_waveform_selection,
         selection_mode="box",
         config={"scrollZoom": True, "displayModeBar": True},
     )
-
-selection_bounds = selection_time_bounds(chart_event.selection)
-if selection_bounds is not None:
-    start, end = selection_bounds
-    selection_signature = (round(start, 6), round(end, 6))
-    if end - start >= 1 / model_rate:
-        signature_key = f"selection_signature_{track_id}"
-        if st.session_state.get(signature_key) != selection_signature:
-            st.session_state["selection_start"] = max(0.0, min(start, editable_duration))
-            st.session_state["selection_end"] = max(0.0, min(end, editable_duration))
-            st.session_state[f"start_input_{track_id}"] = st.session_state[
-                "selection_start"
-            ]
-            st.session_state[f"end_input_{track_id}"] = st.session_state[
-                "selection_end"
-            ]
-            st.session_state[signature_key] = selection_signature
-            st.rerun()
 
 boundary_columns = st.columns(2)
 start_time = boundary_columns[0].number_input(
@@ -345,23 +410,46 @@ if not len(original_clip) or not len(processed_clip):
     st.error("Den markerade delen är för kort för att spelas upp.")
     st.stop()
 
-st.subheader("5. Jämför samma del och hämta")
+st.subheader("5. Jämför samma del och spara")
 play_columns = st.columns(2)
 with play_columns[0]:
     st.markdown("**Original**")
     st.audio(audio_to_wav_bytes(original_clip, original_rate), format="audio/wav")
 with play_columns[1]:
-    st.markdown("**Valt modellspår**")
+    st.markdown("**Valt ljudspår**")
     st.audio(audio_to_wav_bytes(processed_clip, model_rate), format="audio/wav")
 
 export_name = (
-    f"{Path(source_name).stem}_{selected_path.stem}_"
+    f"{Path(source_name).stem}_{selected_track_name}_"
     f"{round(start_time * 1000)}-{round(end_time * 1000)}ms.wav"
 )
-st.download_button(
-    "Hämta markerat ljud",
-    data=audio_to_wav_bytes(processed_clip, model_rate),
-    file_name=export_name,
-    mime="audio/wav",
-    type="primary",
-)
+with st.form("save_audio"):
+    destination_directory = st.text_input(
+        "Sparmapp",
+        value=str(Path.home() / "Downloads"),
+    )
+    destination_name = st.text_input("Filnamn", value=export_name)
+    save_audio = st.form_submit_button("Spara markerat ljud", type="primary")
+
+if save_audio:
+    filename = destination_name.strip()
+    if not filename:
+        st.error("Ange ett filnamn.")
+    elif any(character in filename for character in '<>:"/\\|?*'):
+        st.error("Filnamnet får inte innehålla sökväg eller ogiltiga tecken.")
+    elif not destination_directory.strip():
+        st.error("Ange en sparmapp.")
+    else:
+        if Path(filename).suffix.lower() != ".wav":
+            filename = f"{filename}.wav"
+        destination = Path(destination_directory.strip()).expanduser()
+        if not destination.is_dir():
+            st.error(f"Sparmappen finns inte: {destination}")
+        else:
+            target = destination / filename
+            try:
+                target.write_bytes(audio_to_wav_bytes(processed_clip, model_rate))
+            except OSError as error:
+                st.error(f"Kunde inte spara ljudfilen: {error}")
+            else:
+                st.success(f"Ljudfilen sparades: {target}")
