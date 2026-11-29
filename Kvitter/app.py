@@ -2,10 +2,8 @@
 
 import hashlib
 import io
-import os
 from pathlib import Path
 import subprocess
-import tempfile
 
 import numpy as np
 import plotly.graph_objects as go
@@ -13,7 +11,11 @@ import streamlit as st
 
 from audio_io import SUPPORTED_AUDIO_EXTENSIONS, audio_to_wav_bytes, load_audio
 from audio_processing import selection_time_bounds
+from auto_batch import REVIEW_FILENAME, review_rows, run_folder_automatically
 from bird_mixit import download_model, model_is_ready
+import classifier as perch
+from cleanup import DEFAULT_NOISE_STRENGTH, suggested_high_pass
+from clip_builder import TARGET_SECONDS, Segment, total_length
 from folder_batch import (
     LICENCES_FILENAME,
     list_audio_files,
@@ -31,21 +33,77 @@ from folder_status import (
     write_allowed,
 )
 from loudness import DEFAULT_CEILING_DBTP, DEFAULT_TARGET_LUFS, normalize_loudness
+from pipeline import (
+    CLASSIFIER_MODEL_DIR,
+    SEPARATION_MODEL_DIR,
+    SEPARATION_PYTHON,
+    CleanupSettings,
+    analyse_track,
+    build_automatic_clip,
+    clean_audio,
+    clip_from_segments,
+    existing_separation,
+    rank_tracks,
+    run_separation,
+    separation_folder,
+)
 
 
 APP_DIR = Path(__file__).resolve().parent
 TEST_AUDIO = APP_DIR / "XC1047941 - nötskrika - Garrulus glandarius.wav"
-OUTPUT_DIR = APP_DIR / "output" / "bird_mixit"
-SEPARATION_MODEL_DIR = APP_DIR / ".models" / "bird_mixit" / "output_sources4"
-SEPARATION_PYTHON = APP_DIR / ".venv-separation" / "Scripts" / "python.exe"
 MAX_WAVEFORM_POINTS = 100_000
-
+MEMO_LIMIT = 40
 
 
 @st.cache_data(show_spinner=False)
 def cached_sha256(path: str, modified_ns: int, size: int) -> str:
     """Hash a source file; the timestamp and size make edits invalidate the cache."""
     return file_sha256(path)
+
+
+@st.cache_resource(show_spinner="Laddar artmodellen…")
+def load_classifier(model_dir: str) -> "perch.PerchClassifier":
+    return perch.PerchClassifier(model_dir)
+
+
+def get_classifier() -> "perch.PerchClassifier | None":
+    """The Perch species model, or None until it has been downloaded."""
+    if not perch.model_is_ready(CLASSIFIER_MODEL_DIR):
+        return None
+    try:
+        return load_classifier(str(CLASSIFIER_MODEL_DIR))
+    except Exception as error:  # noqa: BLE001 - shown to the user
+        st.error(f"Artmodellen kunde inte laddas: {error}")
+        return None
+
+
+def separation_available() -> bool:
+    return model_is_ready(SEPARATION_MODEL_DIR) and SEPARATION_PYTHON.is_file()
+
+
+def memo(key: tuple, compute):
+    """Keep expensive results between reruns of the app."""
+    store = st.session_state.setdefault("_memo", {})
+    if key not in store:
+        if len(store) >= MEMO_LIMIT:
+            store.clear()
+        store[key] = compute()
+    return store[key]
+
+
+def leveled_for_listening(key: tuple, audio: np.ndarray, rate: int, lufs: float):
+    """Audio at the target loudness for fair listening; raw if it can't be leveled."""
+    def compute():
+        try:
+            return normalize_loudness(audio, rate, lufs).audio
+        except ValueError:
+            return audio
+
+    return memo(("listen", lufs, *key), compute)
+
+
+def describe_segments(segments: list[Segment]) -> str:
+    return ", ".join(f"{segment.start:.1f}–{segment.end:.1f} s" for segment in segments)
 
 
 st.set_page_config(page_title="Kvitter | Ljudseparering", page_icon="♫", layout="wide")
@@ -147,6 +205,41 @@ if source_mode == "Välj från mapp":
                 st.session_state["batch_output"] = str(output_folder)
                 st.rerun()
 
+    with st.sidebar.expander("Automatiska klipp för hela mappen"):
+        remaining = [path for path in folder_files if path.name not in done_names]
+        st.caption(
+            f"Separerar, rensar och klipper de {len(remaining)} ljud som inte är klara "
+            f"till minst {TARGET_SECONDS:.0f} s av fågeln, med samma ljudstyrka. "
+            f"Klippen sparas som …_auto.wav i {OUTPUT_FOLDER_NAME} med en granskningslista "
+            f"({REVIEW_FILENAME}). Inget markeras som klart; lyssna igenom och spara "
+            "själv de ljud du godkänner."
+        )
+        folder_classifier = get_classifier()
+        if not separation_available():
+            st.caption("Kräver Bird-MixIT (se steg 2).")
+        elif folder_classifier is None:
+            st.caption("Kräver artmodellen (se steg 3).")
+        elif remaining and st.button("Gör automatiska klipp"):
+            progress = st.progress(0.0)
+
+            def update_auto(done: int, total: int, filename: str) -> None:
+                progress.progress(done / total if total else 1.0, text=filename)
+
+            try:
+                auto_results = run_folder_automatically(
+                    source_folder,
+                    folder_classifier,
+                    target_lufs=target_lufs,
+                    skip=done_names,
+                    progress_callback=update_auto,
+                )
+            except (OSError, ValueError) as error:
+                st.error(f"Mappen kunde inte köras: {error}")
+            else:
+                st.session_state["auto_review"] = review_rows(auto_results)
+                st.session_state["auto_review_output"] = str(output_folder)
+                st.rerun()
+
     source_name = selected_file.name
     source_bytes = selected_file.read_bytes()
 elif source_mode == "Testljud":
@@ -178,6 +271,13 @@ if st.session_state.get("batch_report") and source_mode == "Välj från mapp":
     with st.expander("Resultat: normaliserad mapp", expanded=True):
         st.caption(f"Sparat i {st.session_state['batch_output']}")
         st.dataframe(st.session_state["batch_report"], hide_index=True)
+if st.session_state.get("auto_review") and source_mode == "Välj från mapp":
+    with st.expander("Granskningslista: automatiska klipp", expanded=True):
+        st.caption(
+            f"Sparat i {st.session_state['auto_review_output']}. Välj ett ljud i listan "
+            "för att lyssna, jämföra med ett eget klipp och markera det som klart."
+        )
+        st.dataframe(st.session_state["auto_review"], hide_index=True)
 
 recording_name = parse_recording_name(source_name)
 if recording_name.latin_name:
@@ -229,6 +329,11 @@ if st.session_state.get("separated_source_id") == source_id:
         for path in st.session_state.get("separated_files", [])
         if Path(path).is_file()
     ]
+if not separated_files:
+    separated_files = existing_separation(source_name, source_id)
+    if separated_files:
+        st.session_state["separated_files"] = [str(path) for path in separated_files]
+        st.session_state["separated_source_id"] = source_id
 
 if model_ready and SEPARATION_PYTHON.is_file():
     if st.button(
@@ -236,147 +341,296 @@ if model_ready and SEPARATION_PYTHON.is_file():
         type="primary",
         disabled=bool(separated_files),
     ):
-        output_dir = OUTPUT_DIR / f"{Path(source_name).stem}_{source_id[:10]}"
         try:
-            with tempfile.TemporaryDirectory(prefix="kvitter-separation-") as temp_dir:
-                input_path = Path(temp_dir) / f"input{Path(source_name).suffix.lower()}"
-                input_path.write_bytes(source_bytes)
-                environment = os.environ.copy()
-                environment["TF_CPP_MIN_LOG_LEVEL"] = "2"
-                with st.spinner("Bird-MixIT separerar ljudet. Det kan ta en stund."):
-                    result = subprocess.run(
-                        [
-                            str(SEPARATION_PYTHON),
-                            str(APP_DIR / "separation_worker.py"),
-                            "--input",
-                            str(input_path),
-                            "--model-dir",
-                            str(SEPARATION_MODEL_DIR),
-                            "--output-dir",
-                            str(output_dir),
-                        ],
-                        capture_output=True,
-                        text=True,
-                        timeout=1800,
-                        check=False,
-                        env=environment,
-                    )
-            if result.returncode != 0:
-                st.error("Separeringen misslyckades.")
-                st.code(result.stderr[-4000:] or result.stdout[-4000:])
-            else:
-                generated_files = sorted(output_dir.glob("source_*.wav"))
-                if len(generated_files) != 4:
-                    st.error(
-                        f"Modellen skulle skapa fyra spår men skapade "
-                        f"{len(generated_files)}."
-                    )
-                else:
-                    st.session_state["separated_files"] = [
-                        str(path) for path in generated_files
-                    ]
-                    st.session_state["separated_source_id"] = source_id
-                    st.rerun()
+            with st.spinner("Bird-MixIT separerar ljudet. Det kan ta en stund."):
+                generated_files = run_separation(source_name, source_bytes, source_id)
+        except RuntimeError as error:
+            st.error("Separeringen misslyckades.")
+            st.code(str(error))
         except (OSError, subprocess.SubprocessError) as error:
             st.error(f"Separeringen kunde inte starta eller slutföras: {error}")
+        else:
+            st.session_state["separated_files"] = [str(path) for path in generated_files]
+            st.session_state["separated_source_id"] = source_id
+            st.rerun()
 
 if not separated_files:
-    st.info("Separera inspelningen för att välja ett modellspår och redigera det.")
+    st.info("Separera inspelningen för att hitta fågeln och klippa ljudet.")
     st.stop()
-
-source_options = [path.stem.replace("_", " ") for path in separated_files]
-original_option = "Originalinspelning (före separering)"
-selected_label = st.selectbox(
-    "Välj ljudspår",
-    [*source_options, original_option],
+st.caption(
+    f"Spåren finns sparade i {separation_folder(source_name, source_id)} och "
+    "återanvänds nästa gång samma fil öppnas."
 )
-if selected_label == original_option:
-    selected_track_name = "original"
-    model_audio, model_rate = original_audio, original_rate
-else:
-    selected_path = separated_files[source_options.index(selected_label)]
-    selected_track_name = selected_path.stem
-    track_bytes = selected_path.read_bytes()
+
+tracks: dict[str, tuple[np.ndarray, int]] = {}
+for path in separated_files:
     try:
-        model_audio, model_rate = load_audio(io.BytesIO(track_bytes))
+        tracks[path.stem] = load_audio(path)
     except (RuntimeError, ValueError, OSError) as error:
-        st.error(f"Kunde inte läsa det separerade ljudspåret: {error}")
+        st.error(f"Kunde inte läsa det separerade ljudspåret {path.name}: {error}")
         st.stop()
 
+st.subheader("3. Hitta fågeln i spåren")
+species = recording_name.species
+if not species:
+    species_text = st.text_input(
+        "Fågelns latinska namn",
+        help="Till exempel Turdus merula. Behövs för att hitta rätt fågel i spåren.",
+        key=f"species_{source_id}",
+    )
+    species = " ".join(species_text.split()[:2]) or None
+
+classifier = get_classifier()
+if classifier is None:
+    st.caption(
+        "Artmodellen Perch v2 från Google (cirka 90 MB, fri licens som tillåter "
+        "kommersiellt bruk) lyssnar efter fågeln i varje spår och gör det automatiska "
+        "klippet. Den hämtas bara om du begär det. Utan den väljer du spår själv."
+    )
+    if st.button("Hämta artmodellen"):
+        progress = st.progress(0.0)
+
+        def update_perch(done: int, total: int, filename: str) -> None:
+            progress.progress(min(done / total, 1.0), text=f"Hämtar {filename}")
+
+        try:
+            perch.download_model(CLASSIFIER_MODEL_DIR, update_perch)
+        except (OSError, ValueError) as error:
+            st.error(f"Artmodellen kunde inte hämtas: {error}")
+        else:
+            st.rerun()
+
+analyses = None
+if classifier is not None and not species:
+    st.info("Ange fågelns latinska namn för att hitta den i spåren.")
+elif classifier is not None:
+    analysis_key = (
+        f"analyses_{source_id}_{perch.species_key(species)}_"
+        + "_".join(sorted(tracks))
+    )
+    if analysis_key not in st.session_state:
+        analysis_progress = st.progress(0.0, text="Lyssnar efter fågeln i spåren…")
+        results = []
+        for position, (name, (audio, rate)) in enumerate(tracks.items()):
+
+            def update_analysis(done: int, total: int, position: int = position) -> None:
+                analysis_progress.progress(
+                    (position + done / total) / len(tracks),
+                    text=f"Lyssnar efter fågeln i spår {position + 1} av {len(tracks)}",
+                )
+
+            results.append(
+                analyse_track(classifier, name, audio, rate, species, update_analysis)
+            )
+        analysis_progress.empty()
+        st.session_state[analysis_key] = results
+    analyses = st.session_state[analysis_key]
+    if analyses and analyses[0].scores.index_of(species) is None:
+        st.warning(
+            f"{species} finns inte i artmodellen. Kontrollera stavningen; "
+            "du kan fortfarande välja spår och klippa själv."
+        )
+        analyses = None
+
+if analyses:
+    ranking = rank_tracks(analyses)
+    track_names = [analysis.name for analysis in ranking]
+    st.dataframe(
+        [
+            {
+                "Spår": analysis.name.replace("_", " "),
+                "Målfågeln": f"{analysis.target_score:.0%}",
+                "Andra fåglar samtidigt": f"{analysis.other_score:.0%}",
+                "Andra arter i spåret": ", ".join(
+                    name for name, _ in analysis.other_species[:3]
+                )
+                or "–",
+            }
+            for analysis in ranking
+        ],
+        hide_index=True,
+    )
+    st.caption(
+        "Spåren är sorterade med det bästa först: tydligast målfågel och minst av "
+        "andra fåglar samtidigt. Procenten är modellens säkerhet i de bästa delarna."
+    )
+else:
+    track_names = list(tracks)
+
+selected_track_name = st.selectbox(
+    "Välj ljudspår",
+    track_names,
+    format_func=lambda name: name.replace("_", " ")
+    + (" (bäst)" if analyses and name == track_names[0] else ""),
+)
+model_audio, model_rate = tracks[selected_track_name]
+analysis = (
+    next(item for item in analyses if item.name == selected_track_name)
+    if analyses
+    else None
+)
+
 track_id = f"{source_id}_{selected_track_name}"
-processed_key = f"processed_audio_{track_id}_{target_lufs}"
-loudness_key = f"loudness_result_{track_id}_{target_lufs}"
 if st.session_state.get("active_track_id") != track_id:
     st.session_state["active_track_id"] = track_id
     st.session_state.pop("selection_start", None)
     st.session_state.pop("selection_end", None)
 
-processed_audio = st.session_state.get(processed_key, model_audio)
-normalized = processed_key in st.session_state
-track_duration = len(processed_audio) / model_rate
+track_duration = len(model_audio) / model_rate
 editable_duration = min(original_duration, track_duration)
 if editable_duration <= 0:
     st.error("Originalet och modellspåret måste båda innehålla ljud.")
     st.stop()
 
-st.subheader("3. Välj och normalisera ljudet")
-comparison_columns = st.columns(2)
-with comparison_columns[0]:
-    st.markdown("**Valt ljud före normalisering**")
-    st.audio(audio_to_wav_bytes(model_audio, model_rate), format="audio/wav")
-with comparison_columns[1]:
-    st.markdown("**Valt ljud efter normalisering**")
-    if normalized:
-        st.audio(audio_to_wav_bytes(processed_audio, model_rate), format="audio/wav")
-    else:
-        st.info("Normalisera ljudet för att jämföra resultatet här.")
-if normalized:
-    loudness_info = st.session_state[loudness_key]
-    st.success(
-        f"Normaliserat från {loudness_info['input_lufs']:.1f} till "
-        f"{loudness_info['output_lufs']:.1f} LUFS, toppnivå "
-        f"{loudness_info['output_true_peak_dbtp']:.1f} dBTP."
+st.subheader("4. Rensa bort bakgrundsljud")
+suggested_cutoff = suggested_high_pass(recording_name.latin_name or species)
+cleanup_columns = st.columns(2)
+with cleanup_columns[0]:
+    use_high_pass = st.checkbox(
+        "Ta bort lågt muller (högpassfilter)",
+        value=True,
+        key=f"high_pass_on_{source_id}",
     )
-    for warning in loudness_info["warnings"]:
-        st.warning(warning)
-else:
-    st.caption(
-        f"Normalisering ställer den upplevda ljudstyrkan till {target_lufs:.0f} LUFS "
-        f"och begränsar toppar till {DEFAULT_CEILING_DBTP:.0f} dBTP, så att alla "
-        "fåglar låter lika starka. Det sparade ljudet normaliseras igen efter klippningen."
+    high_pass_hz = st.slider(
+        "Gränsfrekvens (Hz)",
+        min_value=50,
+        max_value=2000,
+        value=int(suggested_cutoff),
+        step=10,
+        disabled=not use_high_pass,
+        key=f"high_pass_hz_{source_id}",
+        help=(
+            f"Förslag för den här fågeln: {suggested_cutoff:.0f} Hz. Ljud under "
+            "gränsen, som vind och trafik, dämpas. Fåglar med låg röst får en lägre gräns."
+        ),
     )
-if st.button("Normalisera", disabled=normalized):
-    try:
-        leveled = normalize_loudness(model_audio, model_rate, target_lufs)
-    except ValueError as error:
-        st.error(f"Kunde inte normalisera ljudet: {error}")
-    else:
-        warnings = []
-        if leveled.clipped_input:
-            warnings.append("Ljudet verkar vara klippt (överstyrt) i originalet.")
-        if leveled.heavily_limited:
-            warnings.append(
-                f"Topparna begränsades med {leveled.limited_db:.1f} dB. Lyssna igenom."
-            )
-        if leveled.output_lufs < target_lufs - 1:
-            warnings.append(
-                "Målnivån nås inte utan kraftig begränsning, så ljudet blir något tystare."
-            )
-        st.session_state[processed_key] = leveled.audio
-        st.session_state[loudness_key] = {
-            "input_lufs": leveled.input_lufs,
-            "output_lufs": leveled.output_lufs,
-            "output_true_peak_dbtp": leveled.output_true_peak_dbtp,
-            "warnings": warnings,
-        }
-        st.rerun()
+with cleanup_columns[1]:
+    noise_percent = st.slider(
+        "Brusreducering",
+        min_value=0,
+        max_value=100,
+        value=int(DEFAULT_NOISE_STRENGTH * 100),
+        step=5,
+        format="%d %%",
+        key=f"noise_strength_{source_id}",
+        help=(
+            "Hur mycket av det jämna bakgrundsbruset som tas bort. Bruset mäts där "
+            "ingen fågel hörs. Måttliga värden låter naturligast."
+        ),
+    )
+settings = CleanupSettings(
+    high_pass_hz=float(high_pass_hz) if use_high_pass else 0.0,
+    noise_strength=noise_percent / 100,
+)
+try:
+    cleaned_audio = memo(
+        ("clean", track_id, settings, species),
+        lambda: clean_audio(
+            model_audio,
+            model_rate,
+            settings,
+            analysis.scores if analysis else None,
+            species,
+        ),
+    )
+except ValueError as error:
+    st.error(f"Rensningen fungerar inte för det här ljudet: {error}")
+    settings = CleanupSettings()
+    cleaned_audio = model_audio
 
-st.subheader("4. Markera och klipp en sammanhängande del")
+cleanup_players = st.columns(2)
+with cleanup_players[0]:
+    st.markdown("**Spåret före rensning**")
+    st.audio(
+        audio_to_wav_bytes(
+            leveled_for_listening(("raw", track_id), model_audio, model_rate, target_lufs),
+            model_rate,
+        ),
+        format="audio/wav",
+    )
+with cleanup_players[1]:
+    st.markdown("**Spåret efter rensning**")
+    st.audio(
+        audio_to_wav_bytes(
+            leveled_for_listening(
+                ("clean", track_id, settings), cleaned_audio, model_rate, target_lufs
+            ),
+            model_rate,
+        ),
+        format="audio/wav",
+    )
+st.caption(f"Båda spelas upp med samma ljudstyrka ({target_lufs:.0f} LUFS).")
+
+
+def report_quality(quality, used_cleanup: bool, what: str) -> None:
+    if quality is None:
+        return
+    if quality.damaged:
+        st.warning(
+            f"Rensningen gjorde fågeln svårare att höra ({quality.before:.0%} → "
+            f"{quality.after:.0%}), så {what} använder ljudet utan rensning."
+        )
+    elif used_cleanup:
+        st.caption(
+            f"Kvalitetskontroll: modellen hör fågeln {quality.before:.0%} före och "
+            f"{quality.after:.0%} efter rensningen."
+        )
+
+
+st.subheader("5. Automatiskt klipp")
+auto_clip = None
+if analysis is None:
+    st.info(
+        "Det automatiska klippet behöver artmodellen och fågelns latinska namn (steg 3)."
+    )
+else:
+    try:
+        auto_clip = memo(
+            ("auto", track_id, settings, species),
+            lambda: build_automatic_clip(
+                classifier,
+                analyses,
+                species,
+                settings,
+                track_name=selected_track_name,
+                cleaned=cleaned_audio,
+            ),
+        )
+    except ValueError as error:
+        st.warning(f"Inget automatiskt klipp: {error}")
+if auto_clip is not None:
+    auto_columns = st.columns([1, 2])
+    auto_columns[0].metric("Längd", f"{auto_clip.length:.1f} s")
+    auto_columns[0].metric("Delar", str(len(auto_clip.segments)))
+    with auto_columns[1]:
+        st.audio(
+            audio_to_wav_bytes(
+                leveled_for_listening(
+                    ("auto", track_id, settings), auto_clip.audio, model_rate, target_lufs
+                ),
+                model_rate,
+            ),
+            format="audio/wav",
+        )
+        st.caption(f"Delar ur spåret: {describe_segments(auto_clip.segments)}")
+    if auto_clip.length < TARGET_SECONDS:
+        st.warning(
+            f"Fågeln hörs inte tydligt nog för {TARGET_SECONDS:.0f} s; klippet blev "
+            f"{auto_clip.length:.1f} s."
+        )
+    report_quality(auto_clip.quality, auto_clip.used_cleanup, "det automatiska klippet")
+
+st.subheader("6. Eget klipp")
 st.caption(
     "Dra från start till slut över vågformen för att markera en del, precis som "
-    "i Audacity. Välj Markera, Zooma eller Panorera med knapparna. Den markerade "
-    "delen visas på bilden; du kan finjustera start och slut nedan."
+    "i Audacity, och lägg till den i ditt klipp. Delarna fogas ihop i listans "
+    "ordning med mjuka övergångar. Välj Markera, Zooma eller Panorera med knapparna."
 )
+own_key = f"own_segments_{track_id}"
+if own_key not in st.session_state:
+    st.session_state[own_key] = []
+own_segments: list[Segment] = st.session_state[own_key]
+
 start_key = f"start_input_{track_id}"
 end_key = f"end_input_{track_id}"
 default_end = min(5.0, editable_duration)
@@ -387,6 +641,7 @@ if end_key not in st.session_state:
 marked_start = float(st.session_state[start_key])
 marked_end = float(st.session_state[end_key])
 
+processed_audio = cleaned_audio
 plot_step = max(1, len(processed_audio) // MAX_WAVEFORM_POINTS)
 plot_audio = processed_audio[::plot_step, 0]
 plot_times = np.arange(len(plot_audio)) * plot_step / model_rate
@@ -428,6 +683,24 @@ figure.add_annotation(
     borderwidth=1,
     font={"color": "#674d00", "size": 12},
 )
+# Automatic parts as a blue band at the bottom, own parts as an orange band on top.
+for segments, colour, y_range in (
+    (auto_clip.segments if auto_clip else [], "rgba(52, 101, 164, 0.45)", (0.0, 0.06)),
+    (own_segments, "rgba(222, 125, 32, 0.55)", (0.94, 1.0)),
+):
+    for segment in segments:
+        figure.add_shape(
+            type="rect",
+            xref="x",
+            yref="paper",
+            x0=segment.start,
+            x1=segment.end,
+            y0=y_range[0],
+            y1=y_range[1],
+            fillcolor=colour,
+            line_width=0,
+            layer="above",
+        )
 figure.update_layout(
     height=300,
     margin={"l": 35, "r": 20, "t": 50, "b": 35},
@@ -498,10 +771,19 @@ with waveform_columns[0]:
     marked_clip = processed_audio[
         round(marked_start * model_rate) : round(marked_end * model_rate)
     ]
+    original_marked = original_audio[
+        round(marked_start * original_rate) : round(marked_end * original_rate)
+    ]
     if len(marked_clip):
         st.audio(audio_to_wav_bytes(marked_clip, model_rate), format="audio/wav")
+        if len(original_marked):
+            st.caption("Samma del i originalet")
+            st.audio(
+                audio_to_wav_bytes(original_marked, original_rate), format="audio/wav"
+            )
     else:
         st.caption("Markera en del av vågformen för att spela upp den.")
+    st.caption("🟧 dina delar · 🟦 automatiska delar")
 
 chart_key = f"waveform_{track_id}"
 
@@ -553,33 +835,160 @@ end_time = boundary_columns[1].number_input(
     format="%.3f",
     key=end_key,
 )
-if start_time >= end_time:
-    st.error("Sluttiden måste vara större än starttiden.")
-    st.stop()
+marking_valid = end_time - start_time >= 0.1
+if not marking_valid:
+    st.error("Sluttiden måste vara minst 0,1 s efter starttiden.")
 
-original_clip = original_audio[
-    round(start_time * original_rate) : round(end_time * original_rate)
-]
-processed_clip = processed_audio[
-    round(start_time * model_rate) : round(end_time * model_rate)
-]
-if not len(original_clip) or not len(processed_clip):
-    st.error("Den markerade delen är för kort för att spelas upp.")
-    st.stop()
 
-st.subheader("5. Jämför samma del och spara")
-play_columns = st.columns(2)
-with play_columns[0]:
-    st.markdown("**Original**")
-    st.audio(audio_to_wav_bytes(original_clip, original_rate), format="audio/wav")
-with play_columns[1]:
-    st.markdown("**Valt ljudspår**")
-    st.audio(audio_to_wav_bytes(processed_clip, model_rate), format="audio/wav")
+def add_marked_part() -> None:
+    st.session_state[own_key] = [
+        *st.session_state[own_key],
+        Segment(float(st.session_state[start_key]), float(st.session_state[end_key])),
+    ]
 
-export_name = (
-    f"{Path(source_name).stem}_{selected_track_name}_"
-    f"{round(start_time * 1000)}-{round(end_time * 1000)}ms.wav"
+
+def start_from_automatic(segments: list[Segment]) -> None:
+    st.session_state[own_key] = list(segments)
+
+
+def move_part(index: int, step: int) -> None:
+    parts = list(st.session_state[own_key])
+    other = index + step
+    if 0 <= other < len(parts):
+        parts[index], parts[other] = parts[other], parts[index]
+        st.session_state[own_key] = parts
+
+
+def remove_part(index: int) -> None:
+    parts = list(st.session_state[own_key])
+    del parts[index]
+    st.session_state[own_key] = parts
+
+
+def clear_parts() -> None:
+    st.session_state[own_key] = []
+
+
+action_columns = st.columns(3)
+action_columns[0].button(
+    "Lägg till markerad del",
+    on_click=add_marked_part,
+    disabled=not marking_valid,
+    type="primary",
 )
+action_columns[1].button(
+    "Börja från det automatiska klippet",
+    on_click=start_from_automatic,
+    args=(auto_clip.segments if auto_clip else [],),
+    disabled=auto_clip is None,
+)
+action_columns[2].button("Töm listan", on_click=clear_parts, disabled=not own_segments)
+
+for index, segment in enumerate(own_segments):
+    row = st.columns([6, 1, 1, 1])
+    row[0].write(
+        f"{index + 1}. {segment.start:.2f}–{segment.end:.2f} s ({segment.length:.1f} s)"
+    )
+    row[1].button(
+        "↑", key=f"up_{track_id}_{index}", on_click=move_part, args=(index, -1),
+        disabled=index == 0, help="Flytta upp",
+    )
+    row[2].button(
+        "↓", key=f"down_{track_id}_{index}", on_click=move_part, args=(index, 1),
+        disabled=index == len(own_segments) - 1, help="Flytta ned",
+    )
+    row[3].button(
+        "✕", key=f"remove_{track_id}_{index}", on_click=remove_part, args=(index,),
+        help="Ta bort delen",
+    )
+
+if own_segments:
+    own_parts = own_segments
+elif marking_valid:
+    own_parts = [Segment(float(start_time), float(end_time))]
+    st.caption("Inga delar tillagda än, så ditt klipp är den markerade delen.")
+else:
+    own_parts = []
+own_length = total_length(own_parts)
+st.progress(
+    min(own_length / TARGET_SECONDS, 1.0),
+    text=f"Ditt klipp: {own_length:.1f} s av minst {TARGET_SECONDS:.0f} s",
+)
+
+own_clip = None
+own_quality = None
+own_used_cleanup = False
+if own_parts:
+    try:
+        own_clip, own_quality, own_used_cleanup = memo(
+            ("own", track_id, settings, species, tuple(own_parts)),
+            lambda: clip_from_segments(
+                classifier if analysis else None,
+                model_audio,
+                cleaned_audio,
+                model_rate,
+                own_parts,
+                species,
+                settings,
+            ),
+        )
+    except ValueError as error:
+        st.error(f"Delarna kunde inte fogas ihop: {error}")
+report_quality(own_quality, own_used_cleanup, "ditt klipp")
+
+st.subheader("7. Jämför och spara")
+compare_columns = st.columns(2)
+with compare_columns[0]:
+    st.markdown("**Automatiskt klipp**")
+    if auto_clip is not None:
+        st.audio(
+            audio_to_wav_bytes(
+                leveled_for_listening(
+                    ("auto", track_id, settings), auto_clip.audio, model_rate, target_lufs
+                ),
+                model_rate,
+            ),
+            format="audio/wav",
+        )
+        st.caption(f"{auto_clip.length:.1f} s · {describe_segments(auto_clip.segments)}")
+    else:
+        st.caption("Inget automatiskt klipp.")
+with compare_columns[1]:
+    st.markdown("**Ditt klipp**")
+    if own_clip is not None:
+        st.audio(
+            audio_to_wav_bytes(
+                leveled_for_listening(
+                    ("own", track_id, settings, tuple(own_parts)),
+                    own_clip,
+                    model_rate,
+                    target_lufs,
+                ),
+                model_rate,
+            ),
+            format="audio/wav",
+        )
+        st.caption(f"{own_length:.1f} s · {describe_segments(own_parts)}")
+    else:
+        st.caption("Markera eller lägg till delar i steg 6.")
+st.caption(f"Båda spelas upp med samma ljudstyrka ({target_lufs:.0f} LUFS) och samma rensning.")
+
+OWN_CHOICE, AUTO_CHOICE, BOTH_CHOICE = "Ditt klipp", "Automatiskt klipp", "Båda"
+choices = [OWN_CHOICE]
+if auto_clip is not None:
+    choices = [AUTO_CHOICE, OWN_CHOICE, BOTH_CHOICE]
+save_choice = st.radio("Vilket ljud vill du spara?", choices, horizontal=True)
+
+stem = Path(source_name).stem
+if own_segments:
+    own_default = f"{stem}_{selected_track_name}_egen.wav"
+else:
+    own_default = (
+        f"{stem}_{selected_track_name}_"
+        f"{round(start_time * 1000)}-{round(end_time * 1000)}ms.wav"
+    )
+auto_default = f"{stem}_{selected_track_name}_auto.wav"
+
 with st.form("save_audio"):
     if source_folder is not None:
         destination_directory = str(output_folder_for(source_folder))
@@ -589,9 +998,19 @@ with st.form("save_audio"):
             "Sparmapp",
             value=str(Path.home() / "Downloads"),
         )
-    destination_name = st.text_input("Filnamn", value=export_name)
+    requested_names: dict[str, str] = {}
+    if save_choice in (AUTO_CHOICE, BOTH_CHOICE):
+        requested_names["auto"] = st.text_input(
+            "Filnamn" if save_choice == AUTO_CHOICE else "Filnamn, automatiskt klipp",
+            value=auto_default,
+        )
+    if save_choice in (OWN_CHOICE, BOTH_CHOICE):
+        requested_names["egen"] = st.text_input(
+            "Filnamn" if save_choice == OWN_CHOICE else "Filnamn, ditt klipp",
+            value=own_default,
+        )
     normalize_export = st.checkbox(
-        f"Normalisera det markerade ljudet till {target_lufs:.0f} LUFS",
+        f"Normalisera till {target_lufs:.0f} LUFS",
         value=True,
         help="Rekommenderas så att alla sparade ljud får samma ljudstyrka.",
     )
@@ -602,73 +1021,103 @@ with st.form("save_audio"):
             value=False,
             help="Bara ljud som du markerar här räknas som klara nästa gång mappen öppnas.",
         )
-    save_audio = st.form_submit_button("Spara markerat ljud", type="primary")
+    save_audio = st.form_submit_button("Spara ljudet", type="primary")
 
 if flash_message := st.session_state.pop("flash_message", None):
     st.success(flash_message)
 
-if save_audio:
-    filename = destination_name.strip()
-    if not filename:
-        st.error("Ange ett filnamn.")
-    elif any(character in filename for character in '<>:"/\\|?*'):
-        st.error("Filnamnet får inte innehålla sökväg eller ogiltiga tecken.")
-    elif not destination_directory.strip():
+
+def save_clips() -> None:
+    clips = {"auto": auto_clip.audio if auto_clip else None, "egen": own_clip}
+    segments = {"auto": auto_clip.segments if auto_clip else [], "egen": own_parts}
+    if not destination_directory.strip():
         st.error("Ange en sparmapp.")
-    else:
+        return
+    destination = Path(destination_directory.strip().strip('"')).expanduser()
+    if not destination.is_dir() and destination.parent.is_dir():
+        try:
+            destination.mkdir()
+        except OSError:
+            pass
+    if not destination.is_dir():
+        st.error(f"Sparmappen finns inte: {destination}")
+        return
+
+    planned = []
+    for version, requested in requested_names.items():
+        filename = requested.strip()
+        if clips[version] is None:
+            st.error("Ditt klipp är tomt. Markera eller lägg till delar i steg 6.")
+            return
+        if not filename:
+            st.error("Ange ett filnamn.")
+            return
+        if any(character in filename for character in '<>:"/\\|?*'):
+            st.error("Filnamnet får inte innehålla sökväg eller ogiltiga tecken.")
+            return
         if Path(filename).suffix.lower() != ".wav":
             filename = f"{filename}.wav"
-        destination = Path(destination_directory.strip().strip('"')).expanduser()
-        if not destination.is_dir() and destination.parent.is_dir():
-            try:
-                destination.mkdir()
-            except OSError:
-                pass
         target = destination / filename
-        if not destination.is_dir():
-            st.error(f"Sparmappen finns inte: {destination}")
-        elif source_folder is not None and not write_allowed(target, source_folder):
+        if source_folder is not None and not write_allowed(target, source_folder):
             st.error("Ljud får bara sparas i out-mappen, så att originalen inte ändras.")
-        else:
-            export_clip = processed_clip
-            export_ok = True
-            if normalize_export:
-                try:
-                    leveled_clip = normalize_loudness(
-                        processed_clip, model_rate, target_lufs
-                    )
-                except ValueError as error:
-                    st.error(f"Kunde inte normalisera det markerade ljudet: {error}")
-                    export_ok = False
-                else:
-                    export_clip = leveled_clip.audio
-            if export_ok:
-                try:
-                    target.write_bytes(audio_to_wav_bytes(export_clip, model_rate))
-                except OSError as error:
-                    st.error(f"Kunde inte spara ljudfilen: {error}")
-                else:
-                    message = f"Ljudfilen sparades: {target}"
-                    if normalize_export:
-                        message += (
-                            f" ({leveled_clip.output_lufs:.1f} LUFS, toppnivå "
-                            f"{leveled_clip.output_true_peak_dbtp:.1f} dBTP)"
-                        )
-                    if mark_as_done:
-                        mark_done(
-                            source_folder,
-                            source_folder / source_name,
-                            target,
-                            {
-                                "track": selected_track_name,
-                                "start_s": round(start_time, 3),
-                                "end_s": round(end_time, 3),
-                                "lufs": round(leveled_clip.output_lufs, 1)
-                                if normalize_export
-                                else None,
-                            },
-                        )
-                        message += f". {source_name} är markerad som klar."
-                        st.session_state["flash_message"] = message
-                        st.rerun()
-                    st.success(message)
+            return
+        planned.append((version, target))
+    if len({target for _, target in planned}) < len(planned):
+        st.error("De två klippen behöver olika filnamn.")
+        return
+
+    messages = []
+    saved = []
+    for version, target in planned:
+        export_clip = clips[version]
+        lufs = None
+        if normalize_export:
+            try:
+                leveled_clip = normalize_loudness(export_clip, model_rate, target_lufs)
+            except ValueError as error:
+                st.error(f"Kunde inte normalisera ljudet: {error}")
+                return
+            export_clip = leveled_clip.audio
+            lufs = leveled_clip.output_lufs
+        try:
+            target.write_bytes(audio_to_wav_bytes(export_clip, model_rate))
+        except OSError as error:
+            st.error(f"Kunde inte spara ljudfilen: {error}")
+            return
+        message = f"Ljudfilen sparades: {target}"
+        if lufs is not None:
+            message += (
+                f" ({lufs:.1f} LUFS, toppnivå {leveled_clip.output_true_peak_dbtp:.1f} dBTP)"
+            )
+        messages.append(message)
+        saved.append(
+            {
+                "version": version,
+                "file": target.name,
+                "segments": [
+                    [round(part.start, 3), round(part.end, 3)] for part in segments[version]
+                ],
+                "lufs": None if lufs is None else round(lufs, 1),
+            }
+        )
+
+    if mark_as_done:
+        mark_done(
+            source_folder,
+            source_folder / source_name,
+            planned[0][1],
+            {
+                "track": selected_track_name,
+                "high_pass_hz": settings.high_pass_hz,
+                "noise_strength": settings.noise_strength,
+                "saved": saved,
+            },
+        )
+        messages.append(f"{source_name} är markerad som klar.")
+        st.session_state["flash_message"] = "  \n".join(messages)
+        st.rerun()
+    st.success("  \n".join(messages))
+
+
+if save_audio:
+    save_clips()

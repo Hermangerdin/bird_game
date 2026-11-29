@@ -173,7 +173,7 @@ class FolderModeAppTests(unittest.TestCase):
             self.assertFalse(mark.value)
             mark.check()
             next(
-                button for button in app.button if button.label == "Spara markerat ljud"
+                button for button in app.button if button.label == "Spara ljudet"
             ).click().run()
 
             self.assertTrue((source / "out" / "kornsparv_klar.wav").is_file())

@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 
 
 class WaveformChartTests(unittest.TestCase):
-    def test_original_recording_is_available_as_a_track(self):
+    def test_only_separated_tracks_are_offered(self):
         project_dir = Path(__file__).resolve().parents[1]
         source = next(project_dir.glob("XC1047941*.wav"))
         source_id = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -27,23 +27,12 @@ class WaveformChartTests(unittest.TestCase):
             app.session_state["separated_files"] = tracks
             app.run()
 
-            original_option = "Originalinspelning (före separering)"
-            self.assertEqual(len(app.selectbox[0].options), 5)
-            self.assertEqual(app.selectbox[0].options[-1], original_option)
-
-            app.selectbox[0].select(original_option).run()
-
             self.assertEqual(
-                app.session_state["active_track_id"],
-                f"{source_id}_original",
+                app.selectbox[0].options,
+                [f"source {index}" for index in range(4)],
             )
-            self.assertTrue(
-                app.session_state[
-                    f"waveform_x_axis_initialized_{source_id}_original"
-                ]
-            )
-            chart = json.loads(app.get("plotly_chart")[0].proto.spec)
-            self.assertGreater(chart["layout"]["xaxis"]["range"][1], 40)
+            app.selectbox[0].select("source 2").run()
+            self.assertEqual(app.session_state["active_track_id"], f"{source_id}_source_2")
             self.assertFalse(app.exception)
 
     def test_selection_rerun_keeps_zoom_state_and_updates_mode_indicator(self):
@@ -98,7 +87,8 @@ class WaveformChartTests(unittest.TestCase):
             track_path = Path(temp_dir) / "source_0.wav"
             export_dir = Path(temp_dir) / "exports"
             export_dir.mkdir()
-            sf.write(track_path, np.linspace(-0.2, 0.2, 22050), 22050)
+            # A 3 kHz tone, so the default clean-up (high-pass and noise reduction) keeps it.
+            sf.write(track_path, 0.1 * np.sin(2 * np.pi * 3000 * np.arange(22050) / 22050), 22050)
 
             app = AppTest.from_file(str(project_dir / "app.py"), default_timeout=30)
             app.session_state["separated_source_id"] = source_id
@@ -115,7 +105,7 @@ class WaveformChartTests(unittest.TestCase):
             next(
                 button
                 for button in app.button
-                if button.label == "Spara markerat ljud"
+                if button.label == "Spara ljudet"
             ).click().run()
 
             saved_audio, saved_rate = sf.read(export_dir / "my_cut.wav")
