@@ -9,6 +9,7 @@ from pathlib import Path
 import soundfile as sf
 
 from audio_io import SUPPORTED_AUDIO_EXTENSIONS, load_audio
+from folder_status import output_folder_for
 from loudness import (
     DEFAULT_CEILING_DBTP,
     DEFAULT_TARGET_LUFS,
@@ -80,8 +81,8 @@ def list_audio_files(folder: str | Path) -> list[Path]:
 
 
 def default_output_folder(folder: str | Path) -> Path:
-    """Put results in an 'out' folder beside the chosen folder."""
-    return Path(folder).resolve().parent / "out"
+    """Put results in the 'out' folder inside the chosen folder."""
+    return output_folder_for(folder)
 
 
 def read_licences(path: str | Path) -> dict[str, dict[str, str]]:

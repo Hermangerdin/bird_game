@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +8,13 @@ import numpy as np
 import soundfile as sf
 from streamlit.testing.v1 import AppTest
 
+from folder_status import (
+    done_sources,
+    mark_done,
+    output_folder_for,
+    unmark_done,
+    write_allowed,
+)
 from folder_batch import (
     default_output_folder,
     list_audio_files,
@@ -69,7 +77,7 @@ class FolderBatchTests(unittest.TestCase):
 
             results = process_folder(source, output, target_lufs=-20)
 
-            self.assertEqual(output, Path(temp_dir).resolve() / "out")
+            self.assertEqual(output, source / "out")
             self.assertEqual(len(results), 2)
             for result in results:
                 self.assertAlmostEqual(result.output_lufs, -20, delta=0.3)
@@ -104,31 +112,111 @@ class FolderBatchTests(unittest.TestCase):
 
 
 class FolderModeAppTests(unittest.TestCase):
-    def test_folder_mode_lists_files_and_levels_the_folder(self):
+    def open_folder(self, folder: Path) -> AppTest:
         project_dir = Path(__file__).resolve().parents[1]
+        app = AppTest.from_file(str(project_dir / "app.py"), default_timeout=30)
+        app.run()
+        app.sidebar.radio[0].set_value("Välj från mapp").run()
+        app.sidebar.text_input[0].set_value(str(folder)).run()
+        return app
+
+    def test_folder_tree_lists_sounds_and_batch_writes_only_to_out(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             source = Path(temp_dir) / "src"
             source.mkdir()
-            write_tone(source / "XC707698 - kornsparv - Emberiza calandra.wav", 2.0, 0.05)
+            sound = source / "XC707698 - kornsparv - Emberiza calandra.wav"
+            write_tone(sound, 2.0, 0.05)
+            original_bytes = sound.read_bytes()
 
-            app = AppTest.from_file(str(project_dir / "app.py"), default_timeout=30)
-            app.run()
-            app.sidebar.radio[0].set_value("Välj från mapp").run()
-            app.sidebar.text_input[0].set_value(str(source)).run()
+            app = self.open_folder(source)
 
-            self.assertEqual(
-                app.sidebar.selectbox[0].value.name,
-                "XC707698 - kornsparv - Emberiza calandra.wav",
-            )
-            self.assertIn("Emberiza calandra", app.markdown[0].value)
+            tree = app.sidebar.radio[1]
+            self.assertEqual(tree.value.name, sound.name)
+            self.assertEqual(tree.options[0], f"◻️ {sound.name}")
+            self.assertIn("Emberiza calandra", app.markdown[-1].value + "".join(
+                element.value for element in app.markdown
+            ))
             next(
                 button for button in app.sidebar.button if button.label == "Normalisera alla filer"
             ).click().run()
 
-            output = Path(temp_dir).resolve() / "out"
-            self.assertTrue((output / "XC707698 - kornsparv - Emberiza calandra.wav").is_file())
-            self.assertTrue((output / "credits.csv").is_file())
+            self.assertTrue((source / "out" / sound.name).is_file())
+            self.assertTrue((source / "out" / "credits.csv").is_file())
+            self.assertEqual(sound.read_bytes(), original_bytes)
+            self.assertEqual(sorted(path.name for path in source.iterdir()), [sound.name, "out"])
+            self.assertEqual(app.sidebar.radio[1].options[0], f"◻️ {sound.name}")
             self.assertFalse(app.exception)
+
+    def test_saving_with_permission_marks_the_sound_as_done(self):
+        project_dir = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "src"
+            source.mkdir()
+            sound = source / "XC707698 - kornsparv - Emberiza calandra.wav"
+            write_tone(sound, 2.0, 0.05)
+            track_path = Path(temp_dir) / "source_0.wav"
+            sf.write(track_path, 0.1 * np.sin(np.linspace(0, 2000, 22050)), 22050)
+
+            app = AppTest.from_file(str(project_dir / "app.py"), default_timeout=30)
+            app.session_state["separated_source_id"] = hashlib.sha256(
+                sound.read_bytes()
+            ).hexdigest()
+            app.session_state["separated_files"] = [str(track_path)]
+            app.run()
+            app.sidebar.radio[0].set_value("Välj från mapp").run()
+            app.sidebar.text_input[0].set_value(str(source)).run()
+
+            next(box for box in app.text_input if box.label == "Filnamn").set_value(
+                "kornsparv_klar"
+            )
+            mark = next(box for box in app.checkbox if box.label.startswith("Markera"))
+            self.assertFalse(mark.value)
+            mark.check()
+            next(
+                button for button in app.button if button.label == "Spara markerat ljud"
+            ).click().run()
+
+            self.assertTrue((source / "out" / "kornsparv_klar.wav").is_file())
+            self.assertEqual(
+                done_sources(source, [sound]),
+                {sound.name},
+            )
+            self.assertEqual(app.sidebar.radio[1].options[0], f"✅ {sound.name}")
+            self.assertFalse(app.exception)
+
+
+class FolderStatusTests(unittest.TestCase):
+    def test_done_needs_unchanged_source_and_existing_output(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            sound = folder / "XC1 - fågel - Avis avis.wav"
+            write_tone(sound, 1.0, 0.1)
+            out = output_folder_for(folder)
+            out.mkdir()
+            saved = out / "fågel.wav"
+            write_tone(saved, 1.0, 0.1)
+
+            self.assertEqual(done_sources(folder, [sound]), set())
+            mark_done(folder, sound, saved)
+            self.assertEqual(done_sources(folder, [sound]), {sound.name})
+
+            write_tone(sound, 1.0, 0.2)
+            self.assertEqual(done_sources(folder, [sound]), set())
+
+            mark_done(folder, sound, saved)
+            saved.unlink()
+            self.assertEqual(done_sources(folder, [sound]), set())
+
+            write_tone(saved, 1.0, 0.1)
+            unmark_done(folder, sound)
+            self.assertEqual(done_sources(folder, [sound]), set())
+
+    def test_only_the_out_folder_may_be_written(self):
+        folder = Path("/data/fåglar/src")
+
+        self.assertTrue(write_allowed(folder / "out" / "a.wav", folder))
+        self.assertFalse(write_allowed(folder / "a.wav", folder))
+        self.assertFalse(write_allowed(folder.parent / "a.wav", folder))
 
 
 if __name__ == "__main__":

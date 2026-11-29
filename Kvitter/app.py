@@ -16,11 +16,19 @@ from audio_processing import selection_time_bounds
 from bird_mixit import download_model, model_is_ready
 from folder_batch import (
     LICENCES_FILENAME,
-    default_output_folder,
     list_audio_files,
     parse_recording_name,
     process_folder,
     report_rows,
+)
+from folder_status import (
+    OUTPUT_FOLDER_NAME,
+    done_sources,
+    file_sha256,
+    mark_done,
+    output_folder_for,
+    unmark_done,
+    write_allowed,
 )
 from loudness import DEFAULT_CEILING_DBTP, DEFAULT_TARGET_LUFS, normalize_loudness
 
@@ -31,6 +39,14 @@ OUTPUT_DIR = APP_DIR / "output" / "bird_mixit"
 SEPARATION_MODEL_DIR = APP_DIR / ".models" / "bird_mixit" / "output_sources4"
 SEPARATION_PYTHON = APP_DIR / ".venv-separation" / "Scripts" / "python.exe"
 MAX_WAVEFORM_POINTS = 100_000
+
+
+
+@st.cache_data(show_spinner=False)
+def cached_sha256(path: str, modified_ns: int, size: int) -> str:
+    """Hash a source file; the timestamp and size make edits invalidate the cache."""
+    return file_sha256(path)
+
 
 st.set_page_config(page_title="Kvitter | Ljudseparering", page_icon="♫", layout="wide")
 st.title("Kvitter")
@@ -72,22 +88,44 @@ if source_mode == "Välj från mapp":
         st.warning(f"Inga ljudfiler hittades i {source_folder}.")
         st.stop()
 
-    selected_file = st.sidebar.selectbox(
-        "Ljudfil",
-        folder_files,
-        format_func=lambda path: path.name,
+    output_folder = output_folder_for(source_folder)
+    source_hashes = {
+        path.name: cached_sha256(str(path), path.stat().st_mtime_ns, path.stat().st_size)
+        for path in folder_files
+    }
+    done_names = done_sources(source_folder, folder_files, source_hashes)
+
+    st.sidebar.markdown(f"📁 **{source_folder.name or source_folder}**")
+    tree_indent, tree_body = st.sidebar.columns([1, 12])
+    with tree_body:
+        selected_file = st.radio(
+            "Ljudfiler",
+            folder_files,
+            format_func=lambda path: ("✅ " if path.name in done_names else "◻️ ")
+            + path.name,
+            label_visibility="collapsed",
+            key=f"folder_file_{source_folder}",
+        )
+        output_files = list_audio_files(output_folder) if output_folder.is_dir() else []
+        st.markdown(f"📁 **{OUTPUT_FOLDER_NAME}**")
+        if output_files:
+            st.caption("  \n".join(f"🎵 {path.name}" for path in output_files))
+        else:
+            st.caption("Inga sparade ljud än.")
+    st.sidebar.caption(
+        f"✅ = klar ({len(done_names)} av {len(folder_files)}). Filerna i mappen ändras "
+        f"aldrig; allt sparas i {OUTPUT_FOLDER_NAME}."
     )
+    if selected_file.name in done_names and st.sidebar.button("Ta bort klarmarkering"):
+        unmark_done(source_folder, selected_file)
+        st.rerun()
 
     with st.sidebar.expander("Normalisera hela mappen"):
         st.caption(
-            f"Sparar alla {len(folder_files)} filer som WAV med samma ljudstyrka, "
-            "plus loudness_report.csv och credits.csv. Originalen ändras inte. "
+            f"Sparar alla {len(folder_files)} filer som WAV med samma ljudstyrka i "
+            f"{OUTPUT_FOLDER_NAME}, plus loudness_report.csv och credits.csv. "
+            "Originalen ändras inte och inga ljud markeras som klara. "
             f"Inspelare och licens hämtas från {LICENCES_FILENAME} i mappen."
-        )
-        batch_output = st.text_input(
-            "Spara i mapp",
-            value=str(default_output_folder(source_folder)),
-            key=f"batch_output_{source_folder}",
         )
         if st.button("Normalisera alla filer"):
             progress = st.progress(0.0)
@@ -98,7 +136,7 @@ if source_mode == "Välj från mapp":
             try:
                 batch_results = process_folder(
                     source_folder,
-                    Path(batch_output.strip().strip('"')).expanduser(),
+                    output_folder,
                     target_lufs=target_lufs,
                     progress_callback=update_batch,
                 )
@@ -106,7 +144,8 @@ if source_mode == "Välj från mapp":
                 st.error(f"Mappen kunde inte normaliseras: {error}")
             else:
                 st.session_state["batch_report"] = report_rows(batch_results)
-                st.session_state["batch_output"] = batch_output.strip()
+                st.session_state["batch_output"] = str(output_folder)
+                st.rerun()
 
     source_name = selected_file.name
     source_bytes = selected_file.read_bytes()
@@ -542,21 +581,31 @@ export_name = (
     f"{round(start_time * 1000)}-{round(end_time * 1000)}ms.wav"
 )
 with st.form("save_audio"):
-    destination_directory = st.text_input(
-        "Sparmapp",
-        value=str(
-            default_output_folder(source_folder)
-            if source_folder is not None
-            else Path.home() / "Downloads"
-        ),
-    )
+    if source_folder is not None:
+        destination_directory = str(output_folder_for(source_folder))
+        st.caption(f"Sparas i {destination_directory}")
+    else:
+        destination_directory = st.text_input(
+            "Sparmapp",
+            value=str(Path.home() / "Downloads"),
+        )
     destination_name = st.text_input("Filnamn", value=export_name)
     normalize_export = st.checkbox(
         f"Normalisera det markerade ljudet till {target_lufs:.0f} LUFS",
         value=True,
         help="Rekommenderas så att alla sparade ljud får samma ljudstyrka.",
     )
+    mark_as_done = False
+    if source_folder is not None:
+        mark_as_done = st.checkbox(
+            f"Markera {source_name} som klar (✅ i listan)",
+            value=False,
+            help="Bara ljud som du markerar här räknas som klara nästa gång mappen öppnas.",
+        )
     save_audio = st.form_submit_button("Spara markerat ljud", type="primary")
+
+if flash_message := st.session_state.pop("flash_message", None):
+    st.success(flash_message)
 
 if save_audio:
     filename = destination_name.strip()
@@ -575,10 +624,12 @@ if save_audio:
                 destination.mkdir()
             except OSError:
                 pass
+        target = destination / filename
         if not destination.is_dir():
             st.error(f"Sparmappen finns inte: {destination}")
+        elif source_folder is not None and not write_allowed(target, source_folder):
+            st.error("Ljud får bara sparas i out-mappen, så att originalen inte ändras.")
         else:
-            target = destination / filename
             export_clip = processed_clip
             export_ok = True
             if normalize_export:
@@ -603,4 +654,21 @@ if save_audio:
                             f" ({leveled_clip.output_lufs:.1f} LUFS, toppnivå "
                             f"{leveled_clip.output_true_peak_dbtp:.1f} dBTP)"
                         )
+                    if mark_as_done:
+                        mark_done(
+                            source_folder,
+                            source_folder / source_name,
+                            target,
+                            {
+                                "track": selected_track_name,
+                                "start_s": round(start_time, 3),
+                                "end_s": round(end_time, 3),
+                                "lufs": round(leveled_clip.output_lufs, 1)
+                                if normalize_export
+                                else None,
+                            },
+                        )
+                        message += f". {source_name} är markerad som klar."
+                        st.session_state["flash_message"] = message
+                        st.rerun()
                     st.success(message)

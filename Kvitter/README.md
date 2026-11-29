@@ -51,13 +51,26 @@ Målnivån ändras i sidopanelen.
 
 ## Mappläge
 
-Med **Välj från mapp** läser appen alla ljudfiler direkt i mappen. Filnamn som
-`XC705883 - knölsvan - Cygnus olor.mp3` ger XC-nummer, svenskt namn och latinskt
-namn; tillägg som `(1)` ignoreras. Andra filnamn fungerar också.
+Med **Välj från mapp** visas mappen som ett träd i sidopanelen: mappnamnet
+överst, alla ljudfiler direkt i mappen under det och sist undermappen `out`
+med de ljud som sparats där. Filnamn som `XC705883 - knölsvan - Cygnus olor.mp3`
+ger XC-nummer, svenskt namn och latinskt namn; tillägg som `(1)` ignoreras.
+Andra filnamn fungerar också.
+
+Filerna i den valda mappen ändras aldrig. Allt som sparas i mappläge hamnar i
+undermappen `out`, och appen vägrar spara någon annanstans.
+
+**Klara ljud.** När du sparar det markerade ljudet kan du kryssa i
+**Markera … som klar**. Då får ljudfilen en grön bock (✅) i trädet. Det sparas
+i `out/kvitter_status.json` tillsammans med en kontrollsumma (SHA-256) av
+originalfilen och namnet på den sparade filen. Nästa gång samma mapp öppnas
+visas bockarna igen. En bock försvinner om originalfilen byts ut eller om den
+sparade filen tas bort från `out`. Klarmarkeringen kan tas bort med
+**Ta bort klarmarkering**. Att normalisera hela mappen markerar aldrig något
+som klart.
 
 Under **Normalisera hela mappen** sparas alla filer som WAV med samma
-ljudstyrka i en mapp `out` bredvid den valda mappen (kan ändras). Där skrivs
-också:
+ljudstyrka i `out`. Där skrivs också:
 
 - `loudness_report.csv`: ljudstyrka och toppnivå före och efter, förstärkning,
   begränsning och status. Status **Kontrollera** betyder att ljudet är kortare
