@@ -445,6 +445,25 @@ else:
 track_index = None
 if selected_label != original_option:
     track_index = source_options.index(selected_label)
+    separation_players = st.columns(2)
+    with separation_players[0]:
+        st.markdown("**Före separering (original)**")
+        st.audio(
+            listening_copy(("original", source_id), original_audio, original_rate, target_lufs),
+            format="audio/wav",
+        )
+    with separation_players[1]:
+        st.markdown(f"**Efter separering ({selected_label})**")
+        st.audio(
+            listening_copy(
+                ("separated", source_id, selected_track_name), model_audio, model_rate, target_lufs
+            ),
+            format="audio/wav",
+        )
+    st.caption(
+        f"Båda spelas med samma ljudstyrka ({target_lufs:.0f} LUFS), så att du hör "
+        "skillnaden i innehåll och inte i volym."
+    )
 
 st.subheader("3. Rensa ljudet (valfritt)")
 guide_columns = st.columns([6, 1])
@@ -579,76 +598,22 @@ if chain_steps:
     )
 model_audio, model_rate = chain_audio, chain_rate
 
-chain_id = hashlib.sha256(repr(chain_settings).encode()).hexdigest()[:10]
 track_id = f"{source_id}_{selected_track_name}"
-processed_key = f"processed_audio_{track_id}_{target_lufs}_{chain_id}"
-loudness_key = f"loudness_result_{track_id}_{target_lufs}_{chain_id}"
 if st.session_state.get("active_track_id") != track_id:
     st.session_state["active_track_id"] = track_id
     st.session_state.pop("selection_start", None)
     st.session_state.pop("selection_end", None)
 
-processed_audio = st.session_state.get(processed_key, model_audio)
-normalized = processed_key in st.session_state
+# Normalisation happens once, when the cut is saved. Before that, players only
+# level a copy for listening, so the clean-up and the cut work on the real audio.
+processed_audio = model_audio
 track_duration = len(processed_audio) / model_rate
 editable_duration = min(original_duration, track_duration)
 if editable_duration <= 0:
     st.error("Originalet och modellspåret måste båda innehålla ljud.")
     st.stop()
 
-st.subheader("4. Normalisera")
-comparison_columns = st.columns(2)
-with comparison_columns[0]:
-    st.markdown("**Före normalisering**")
-    st.audio(audio_to_wav_bytes(model_audio, model_rate), format="audio/wav")
-with comparison_columns[1]:
-    st.markdown("**Efter normalisering**")
-    if normalized:
-        st.audio(audio_to_wav_bytes(processed_audio, model_rate), format="audio/wav")
-    else:
-        st.info("Normalisera ljudet för att jämföra resultatet här.")
-if normalized:
-    loudness_info = st.session_state[loudness_key]
-    st.success(
-        f"Normaliserat från {loudness_info['input_lufs']:.1f} till "
-        f"{loudness_info['output_lufs']:.1f} LUFS, toppnivå "
-        f"{loudness_info['output_true_peak_dbtp']:.1f} dBTP."
-    )
-    for warning in loudness_info["warnings"]:
-        st.warning(warning)
-else:
-    st.caption(
-        f"Normalisering ställer den upplevda ljudstyrkan till {target_lufs:.0f} LUFS "
-        f"och begränsar toppar till {DEFAULT_CEILING_DBTP:.0f} dBTP, så att alla "
-        "fåglar låter lika starka. Det sparade ljudet normaliseras igen efter klippningen."
-    )
-if st.button("Normalisera", disabled=normalized):
-    try:
-        leveled = normalize_loudness(model_audio, model_rate, target_lufs)
-    except ValueError as error:
-        st.error(f"Kunde inte normalisera ljudet: {error}")
-    else:
-        warnings = []
-        if leveled.clipped_input:
-            warnings.append("Ljudet verkar vara klippt (överstyrt) i originalet.")
-        if leveled.heavily_limited:
-            warnings.append(
-                f"Topparna begränsades med {leveled.limited_db:.1f} dB. Lyssna igenom."
-            )
-        if leveled.output_lufs < target_lufs - 1:
-            warnings.append(
-                "Målnivån nås inte utan kraftig begränsning, så ljudet blir något tystare."
-            )
-        st.session_state[processed_key] = leveled.audio
-        st.session_state[loudness_key] = {
-            "input_lufs": leveled.input_lufs,
-            "output_lufs": leveled.output_lufs,
-            "output_true_peak_dbtp": leveled.output_true_peak_dbtp,
-            "warnings": warnings,
-        }
-        st.rerun()
-
-st.subheader("5. Markera och klipp en sammanhängande del")
+st.subheader("4. Markera och klipp en sammanhängande del")
 st.caption(
     "Dra från start till slut över vågformen för att markera en del, precis som "
     "i Audacity. Välj Markera, Zooma eller Panorera med knapparna. Den markerade "
@@ -844,14 +809,25 @@ if not len(original_clip) or not len(processed_clip):
     st.error("Den markerade delen är för kort för att spelas upp.")
     st.stop()
 
-st.subheader("6. Jämför samma del och spara")
+st.subheader("5. Jämför samma del och spara")
 play_columns = st.columns(2)
+clip_key = (track_id, chain_settings, round(start_time, 3), round(end_time, 3))
 with play_columns[0]:
     st.markdown("**Original**")
-    st.audio(audio_to_wav_bytes(original_clip, original_rate), format="audio/wav")
+    st.audio(
+        listening_copy(("original_clip", *clip_key), original_clip, original_rate, target_lufs),
+        format="audio/wav",
+    )
 with play_columns[1]:
-    st.markdown("**Valt ljudspår**")
-    st.audio(audio_to_wav_bytes(processed_clip, model_rate), format="audio/wav")
+    st.markdown("**Ditt ljud, som det sparas**")
+    st.audio(
+        listening_copy(("clip", *clip_key), processed_clip, model_rate, target_lufs),
+        format="audio/wav",
+    )
+st.caption(
+    f"Båda spelas med {target_lufs:.0f} LUFS. Ljudet normaliseras till den nivån "
+    "när det sparas."
+)
 
 export_name = (
     f"{Path(source_name).stem}_{selected_track_name}_"
@@ -931,6 +907,18 @@ if save_audio:
                             f" ({leveled_clip.output_lufs:.1f} LUFS, toppnivå "
                             f"{leveled_clip.output_true_peak_dbtp:.1f} dBTP)"
                         )
+                        if leveled_clip.clipped_input:
+                            message += ". Obs: ljudet verkar klippt (överstyrt) i originalet"
+                        if leveled_clip.heavily_limited:
+                            message += (
+                                f". Obs: topparna begränsades med "
+                                f"{leveled_clip.limited_db:.1f} dB, lyssna igenom"
+                            )
+                        if leveled_clip.output_lufs < target_lufs - 1:
+                            message += (
+                                ". Obs: målnivån nås inte utan kraftig begränsning, "
+                                "så ljudet blev något tystare"
+                            )
                     if mark_as_done:
                         mark_done(
                             source_folder,

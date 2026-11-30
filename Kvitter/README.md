@@ -26,17 +26,23 @@ avsluta servern. Nästa start använder samma miljö och går snabbare.
 2. Spela upp originalet och kör **Separera inspelningen**. Första gången behöver
    du hämta Bird-MixIT-modellen.
 3. Välj originalinspelningen eller ett av de fyra uppskattade modellspåren.
+   För ett separerat spår visas **Före separering** och **Efter separering**
+   bredvid varandra.
 4. **Rensa ljudet (valfritt).** Slå på de rensningssteg du vill använda, se
    nedan. Varje påslaget steg har en **Före**- och en **Efter**-spelare.
-5. Välj **Normalisera** för att ställa den upplevda ljudstyrkan till målnivån
-   (standard -20 LUFS) och begränsa topparna till -1 dBTP. Appen varnar om
-   originalet verkar klippt eller om topparna behövde begränsas kraftigt.
-6. Dra över vågformen för att markera en sammanhängande del. Använd verktygsfältet
+5. Dra över vågformen för att markera en sammanhängande del. Använd verktygsfältet
    för att zooma och panorera, eller ange exakta start- och sluttider.
-7. Spela upp originalet och det valda modellspåret bredvid varandra. Båda
-   förhandsvisningarna använder samma tidsgränser. Spara det redigerade ljudet
-   som WAV. Den markerade delen normaliseras till målnivån när den sparas, så att
-   alla sparade ljud låter lika starka. Sparmappen och filnamnet kan ändras.
+6. Spela upp samma del av originalet och av ditt ljud bredvid varandra och spara
+   som WAV. Sparmappen och filnamnet kan ändras.
+
+**Normalisering sker en gång, när du sparar.** Den markerade delen ställs då
+till målnivån (standard -20 LUFS) med toppar på högst -1 dBTP, och appen säger
+till om originalet verkar klippt eller om topparna behövde begränsas kraftigt.
+Före det ändras aldrig ljudstyrkan i själva ljudet. Alla spelare jämför i
+stället med en nivåjusterad kopia, så att före och efter alltid låter lika
+starka. Att normalisera tidigare vore onödigt: brusreduceringen bryr sig inte
+om nivån, och den sparade delen måste ändå mätas om eftersom en kort del har
+en annan ljudstyrka än hela inspelningen.
 
 Originalinspelningen ändras inte. Waveform-editorn arbetar på det valda
 ljudspåret, antingen originalinspelningen eller ett Bird-MixIT-spår. Markeringen

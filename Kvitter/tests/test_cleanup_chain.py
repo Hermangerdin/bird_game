@@ -182,6 +182,11 @@ class ChainAppTests(unittest.TestCase):
             app.session_state["separated_files"] = tracks
             app.run()
             audio_before = len(app.get("audio"))
+            headings = "".join(element.value for element in app.markdown)
+            self.assertIn("Före separering (original)", headings)
+            self.assertIn("Efter separering (source 0)", headings)
+            # Loudness is only set once, when the cut is saved.
+            self.assertNotIn("Normalisera", [button.label for button in app.button])
 
             step_box = next(box for box in app.checkbox if box.label == "2. Högpassfilter")
             self.assertFalse(step_box.value)
