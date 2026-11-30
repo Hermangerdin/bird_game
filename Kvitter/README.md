@@ -26,19 +26,72 @@ avsluta servern. Nästa start använder samma miljö och går snabbare.
 2. Spela upp originalet och kör **Separera inspelningen**. Första gången behöver
    du hämta Bird-MixIT-modellen.
 3. Välj originalinspelningen eller ett av de fyra uppskattade modellspåren.
-4. Välj **Normalisera** för att ställa den upplevda ljudstyrkan till målnivån
-   (standard -20 LUFS) och begränsa topparna till -1 dBTP. Appen varnar om
-   originalet verkar klippt eller om topparna behövde begränsas kraftigt.
+   För ett separerat spår visas **Före separering** och **Efter separering**
+   bredvid varandra.
+4. **Rensa ljudet (valfritt).** Slå på de rensningssteg du vill använda, se
+   nedan. Varje påslaget steg har en **Före**- och en **Efter**-spelare.
 5. Dra över vågformen för att markera en sammanhängande del. Använd verktygsfältet
    för att zooma och panorera, eller ange exakta start- och sluttider.
-6. Spela upp originalet och det valda modellspåret bredvid varandra. Båda
-   förhandsvisningarna använder samma tidsgränser. Spara det redigerade ljudet
-   som WAV. Den markerade delen normaliseras till målnivån när den sparas, så att
-   alla sparade ljud låter lika starka. Sparmappen och filnamnet kan ändras.
+6. Spela upp samma del av originalet och av ditt ljud bredvid varandra och spara
+   som WAV. Sparmappen och filnamnet kan ändras.
+
+**Normalisering sker en gång, när du sparar.** Den markerade delen ställs då
+till målnivån (standard -20 LUFS) med toppar på högst -1 dBTP, och appen säger
+till om originalet verkar klippt eller om topparna behövde begränsas kraftigt.
+Före det ändras aldrig ljudstyrkan i själva ljudet. Alla spelare jämför i
+stället med en nivåjusterad kopia, så att före och efter alltid låter lika
+starka. Att normalisera tidigare vore onödigt: brusreduceringen bryr sig inte
+om nivån, och den sparade delen måste ändå mätas om eftersom en kort del har
+en annan ljudstyrka än hela inspelningen.
 
 Originalinspelningen ändras inte. Waveform-editorn arbetar på det valda
 ljudspåret, antingen originalinspelningen eller ett Bird-MixIT-spår. Markeringen
 begränsas till den tid som finns i både originalet och det valda spåret.
+
+## Rensa ljudet
+
+Efter separeringen finns fem rensningssteg. Alla är avstängda från början.
+Varje steg har en ⓘ-knapp med en förklaring, och **ⓘ Så gör du** överst
+förklarar hela kedjan.
+
+Stegen körs alltid i den här ordningen, och varje steg arbetar på resultatet
+från stegen ovanför. Före-spelaren i ett steg är alltså efter-ljudet från
+steget innan. Det rensade ljudet används sedan för normalisering, markering
+och sparande.
+
+1. **Fullbandsåteruppbyggnad.** Det valda Bird-MixIT-spåret används som filter
+   på originalinspelningen. Ljudet får originalets samplingsfrekvens
+   (till exempel 44,1 eller 48 kHz) och kanaler i stället för modellens
+   22 kHz mono, och fågeln behåller sin naturliga klang.
+2. **Högpassfilter.** Tar bort muller under en gränsfrekvens. Förslaget följer
+   fågeln: 150–400 Hz för fåglar med låg röst, annars 600 Hz.
+3. **Biodenoising (neuralt).** Earth Species Projects brusfilter för djurljud
+   (MIT-licens). Kräver en engångsinstallation, se nedan.
+4. **Spektral gating (noisereduce).** Sänker jämnt sus. Styrkan är hur stor del
+   av bruset som tas bort.
+5. **Blanda in originalet.** Lägger tillbaka lite av originalet under det
+   rensade ljudet, till exempel -18 dB, så att artefakter döljs.
+
+Fullbandsåteruppbyggnad och blandning fungerar bara med ett separerat spår,
+inte när originalinspelningen är vald.
+
+**Samma inställningar för alla ljud.** De val du gör gäller för alla spår och
+alla ljud tills du ändrar dem, så en hel mapp kan rensas på samma sätt.
+Klarmarkeringen sparar vilka steg som användes.
+
+**Arbetssätt.** Slå på ett steg i taget, jämför före och efter och behåll det
+bara om fågeln låter bättre. En bra start är fullband, högpass, gating
+50–70 % och blandning -20 dB. Låter fågeln metallisk, tunn eller "bubblig",
+sänk eller stäng av det senaste steget.
+
+### Installera Biodenoising
+
+Biodenoising behöver PyTorch och körs därför i en egen miljö, precis som
+Bird-MixIT. Dubbelklicka en gång på `setup_denoise.bat` i Kvitter-mappen
+(cirka 1 GB). Ladda sedan om sidan i appen. Första gången steget används
+hämtas modellen (cirka 72 MB) och sparas i PyTorch-cachen. Modellen arbetar
+med 16 kHz; över 8 kHz används samma dämpning som i modellens övre band, så
+höga toner finns kvar.
 
 ## Samma ljudstyrka för alla ljud
 
@@ -112,8 +165,8 @@ under Apache-2.0-licensen. Modellen hämtas inte med programfilerna.
 
 - `XC1047941 - nötskrika - Garrulus glandarius.wav`: medföljande testinspelning.
 - `output/bird_mixit/`: separerade modellspår.
-- `.venv/`, `.venv-separation/` och `.models/bird_mixit/`: skapas lokalt vid behov
-  och ignoreras av Git.
+- `.venv/`, `.venv-separation/`, `.venv-denoise/` och `.models/bird_mixit/`:
+  skapas lokalt vid behov och ignoreras av Git.
 
 ## Kör tester
 
