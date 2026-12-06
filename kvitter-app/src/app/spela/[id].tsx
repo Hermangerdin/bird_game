@@ -1,0 +1,102 @@
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { Drawer } from "expo-router/drawer";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { CreditsSheet } from "../../components/CreditsSheet";
+import { HiddenInfo } from "../../components/HiddenInfo";
+import { Button } from "../../components/ui";
+import { getCard } from "../../lib/cards";
+import { LOAD_TIMEOUT_MS, soundUrlFor } from "../../lib/sounds";
+import { theme } from "../../lib/theme";
+
+export default function Player() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const card = getCard(id);
+  const player = useAudioPlayer(soundUrlFor(id));
+  const status = useAudioPlayerStatus(player);
+  const [showCredits, setShowCredits] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+
+  // Repeat the sound and start it as soon as it has downloaded.
+  useEffect(() => {
+    setAudioModeAsync({ playsInSilentMode: true });
+    player.loop = true;
+  }, [player]);
+
+  useEffect(() => {
+    if (status.isLoaded && !status.playing && status.currentTime === 0) player.play();
+  }, [status.isLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setTimedOut(false);
+    const t = setTimeout(() => setTimedOut(true), LOAD_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [id]);
+
+  // Note: lock-screen controls are left off on purpose. If you turn them on
+  // (player.setActiveForLockScreen), use a neutral title like "Kvitter – kort",
+  // never the species.
+
+  const loading = !status.isLoaded;
+
+  return (
+    <View style={styles.screen}>
+      <Drawer.Screen
+        options={{
+          headerRight: () => (
+            <Pressable
+              onPress={() => setShowCredits(true)}
+              accessibilityLabel="Licenser och tack"
+              style={styles.infoBtn}
+            >
+              <Text style={styles.infoTxt}>i</Text>
+            </Pressable>
+          ),
+        }}
+      />
+
+      <View style={styles.stage}>
+        {loading && !timedOut && (
+          <>
+            <ActivityIndicator size="large" color={theme.accent} />
+            <Text style={styles.muted}>Hämtar ljud…</Text>
+          </>
+        )}
+        {loading && timedOut && (
+          <Text style={styles.muted}>
+            Ljudet kunde inte hämtas. Kontrollera internet och skanna kortet igen.
+          </Text>
+        )}
+        {!loading && (
+          <>
+            <Pressable
+              onPress={() => (status.playing ? player.pause() : player.play())}
+              style={styles.play}
+              accessibilityRole="button"
+              accessibilityLabel={status.playing ? "Pausa" : "Spela"}
+            >
+              <Text style={styles.playTxt}>{status.playing ? "❚❚" : "▶"}</Text>
+            </Pressable>
+            <Text style={styles.muted}>Upprepas</Text>
+          </>
+        )}
+      </View>
+
+      <HiddenInfo key={id} card={card} />
+      <Button title="Skanna nytt kort" onPress={() => router.replace("/skanna")} />
+
+      <CreditsSheet visible={showCredits} onClose={() => setShowCredits(false)} xc={card?.xc} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, padding: 20, gap: 16, backgroundColor: theme.bg },
+  stage: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, backgroundColor: theme.surface, borderRadius: theme.radius, padding: 20 },
+  play: { width: 96, height: 96, borderRadius: 48, backgroundColor: theme.ink, alignItems: "center", justifyContent: "center" },
+  playTxt: { color: theme.bg, fontSize: 32 },
+  muted: { color: theme.muted, fontSize: 15, textAlign: "center" },
+  infoBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: 8 },
+  infoTxt: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: theme.ink, textAlign: "center", fontWeight: "800", color: theme.ink, lineHeight: 22 },
+});
