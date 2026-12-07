@@ -1,4 +1,4 @@
-import type { BirdResult, BirdSource } from "./birdTypes";
+import type { Bird, BirdResult, BirdSource } from "./birdTypes";
 
 export type { Bird, BirdList, BirdResult, BirdSource } from "./birdTypes";
 export { changedSounds, listSource } from "./birdTypes";
@@ -26,6 +26,25 @@ export const serverLookupSource: BirdSource = {
 // listSource(theList). No screen needs to change.
 export const activeSource: BirdSource = serverLookupSource;
 
-export function fetchBird(code: string): Promise<BirdResult> {
+// A demo card that works without a server, for testing. Its sound is a
+// made-up chirp built into the app, so there is no licence to worry about.
+// Scan a QR code with the text kvitter://kort/demo, or use the demo link on
+// the scanner in development builds.
+export const DEMO_CODE = "demo";
+
+export function demoBird(t: (key: string) => string): Bird {
+  return {
+    code: DEMO_CODE,
+    name: t("demo.name"),
+    latin: t("demo.latin"),
+    wingspan: t("demo.wingspan"),
+    soundUrl: "",
+    soundAsset: require("../../assets/demo/demo-sang.mp3"),
+    soundVersion: 1,
+  };
+}
+
+export function fetchBird(code: string, t: (key: string) => string): Promise<BirdResult> {
+  if (code === DEMO_CODE) return Promise.resolve({ ok: true, bird: demoBird(t) });
   return activeSource.lookup(code);
 }

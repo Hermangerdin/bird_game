@@ -3,8 +3,10 @@
 One shared project that builds both the Android and the iPhone app, made with
 [Expo](https://expo.dev) (React Native + TypeScript).
 
-This is a **starter scaffold**: the screens, menu, scanner and player are wired
-up, but the look is a neutral placeholder and the server isn't chosen yet.
+Style: **Nattsång** (night indigo, coral buttons, Outfit font), set in
+`src/lib/theme.ts`. The server isn't chosen yet, so the app has a **demo card**
+with a made-up sound: on the Skanna screen tap "Inget kort? Prova demoljudet",
+or scan a QR code containing `kvitter://kort/demo`.
 
 ## Try it on your phone (Windows is fine)
 
@@ -30,9 +32,12 @@ up, but the look is a neutral placeholder and the server isn't chosen yet.
 | `src/app/skanna.tsx` | QR scanner |
 | `src/app/spela/[id].tsx` | Player: loops the sound, (i) credits, hidden info, "Skanna nytt kort" |
 | `src/app/om.tsx` | About page |
+| `src/app/installningar.tsx` | Settings: language, play time, offline |
+| `src/i18n/sv.ts`, `en.ts` | Every text in Swedish and English |
+| `src/lib/settings.tsx` | Saves the settings on the phone |
 | `src/lib/qr.ts` | Reads a card's secret QR code (`kvitter://kort/k7f3q`) |
 | `src/lib/sounds.ts` | Adds the sound version to the sound address from the server |
-| `src/lib/theme.ts` | Colours and sizes: swap in the style you choose |
+| `src/lib/theme.ts` | Nattsång colours, font and sizes |
 | `src/lib/birds.ts` | **Placeholder**: asks the server about a card code (`BIRD_API_URL`) |
 | `src/lib/birdTypes.ts` | The bird data model and a ready-made bird-list source, not used yet |
 | `src/data/credits.ts` | Licences and credits (from `kvitter/licences.csv`) |
@@ -57,3 +62,8 @@ clean-up tool) already exists, and Windows treats the two names as the same.
 
 The app doesn't use the old web player, `sounds/`, `soundMap.js`, `herman_testing/` or
 `python_scripts/`. See `../REPO_INVENTORY.md`.
+
+## Web preview
+
+`npx expo start --web` opens the app in a browser, handy for a quick look.
+The camera and sound behave a little differently there than on a phone.

@@ -1,11 +1,15 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { Bird } from "../lib/birds";
 import { theme } from "../lib/theme";
+import { ChevronDown, ChevronUp } from "./icons";
+import { T } from "./ui";
 
 // The drop-down under the player. Always starts closed, and the parent gives
 // it a new `key` for every card so it closes again on the next scan.
-export function HiddenInfo({ bird }: { bird: Bird | undefined }) {
+export function HiddenInfo({ bird }: { bird: Bird }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   return (
@@ -17,24 +21,26 @@ export function HiddenInfo({ bird }: { bird: Bird | undefined }) {
         style={styles.head}
       >
         <View>
-          <Text style={styles.title}>Om ljudet</Text>
-          {!open && <Text style={styles.warn}>Avslöjar svaret</Text>}
+          <T kind="label">{t("info.title")}</T>
+          {!open && <T kind="muted">{t("info.warn")}</T>}
         </View>
-        <Text style={styles.chev}>{open ? "▲" : "▼"}</Text>
+        {open ? <ChevronUp color={theme.ink} /> : <ChevronDown color={theme.ink} />}
       </Pressable>
 
       {open && (
         <View style={styles.body}>
-          {bird ? (
-            <>
-              <Text style={styles.name}>{bird.name}</Text>
-              <Text style={styles.latin}>{bird.latin}</Text>
-              <Text style={styles.text}>Vingspann: {bird.wingspan}</Text>
-              {bird.xc ? <Text style={styles.warn}>Inspelning {bird.xc}</Text> : null}
-            </>
-          ) : (
-            <Text style={styles.warn}>Ingen information om det här ljudet ännu.</Text>
-          )}
+          <T style={styles.name}>{bird.name}</T>
+          <T style={styles.latin}>{bird.latin}</T>
+          <View style={styles.row}>
+            <T kind="muted">{t("info.wingspan")}</T>
+            <T>{bird.wingspan}</T>
+          </View>
+          {bird.xc ? (
+            <View style={styles.row}>
+              <T kind="muted">{t("info.recording")}</T>
+              <T>{bird.xc}</T>
+            </View>
+          ) : null}
         </View>
       )}
     </View>
@@ -43,12 +49,9 @@ export function HiddenInfo({ bird }: { bird: Bird | undefined }) {
 
 const styles = StyleSheet.create({
   box: { borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radius },
-  head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14, minHeight: 52 },
-  title: { fontSize: 16, fontWeight: "700", color: theme.ink },
-  warn: { fontSize: 13, color: theme.muted },
-  chev: { fontSize: 14, color: theme.ink },
+  head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14, minHeight: 56 },
   body: { borderTopWidth: 1, borderTopColor: theme.line, padding: 14, gap: 4 },
-  name: { fontSize: 22, fontWeight: "800", color: theme.ink },
-  latin: { fontStyle: "italic", color: theme.ink },
-  text: { color: theme.ink },
+  name: { fontSize: 26, lineHeight: 30, fontFamily: theme.font.bold },
+  latin: { fontStyle: "italic", color: theme.muted, marginBottom: 6 },
+  row: { flexDirection: "row", justifyContent: "space-between" },
 });

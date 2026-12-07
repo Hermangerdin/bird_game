@@ -1,24 +1,28 @@
-import { ScrollView, StyleSheet, Text } from "react-native";
+import Constants from "expo-constants";
+import { useTranslation } from "react-i18next";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { BirdMark } from "../components/icons";
+import { Screen, T } from "../components/ui";
 import { theme } from "../lib/theme";
 
 export default function About() {
+  const { t } = useTranslation();
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
-      <Text style={styles.h}>Om Kvitter</Text>
-      <Text style={styles.p}>
-        Kvitter är ett kortspel om fågelsång. Skanna QR-koden på ett kort, lyssna och gissa vilken
-        fågel det är. Svaret visas bara om du själv väljer att öppna det.
-      </Text>
-      <Text style={styles.p}>
-        Ljuden kommer från xeno-canto.org. Inspelarna och licenserna finns bakom (i)-knappen i
-        spelaren.
-      </Text>
-    </ScrollView>
+    <Screen style={{ padding: 0 }}>
+      <ScrollView contentContainerStyle={styles.body}>
+        <View style={styles.brand}>
+          <BirdMark size={56} color={theme.moon} eye={theme.bgTop} />
+          <T kind="title">Kvitter</T>
+        </View>
+        <T>{t("about.p1")}</T>
+        <T>{t("about.p2")}</T>
+        <T kind="muted">{t("about.version", { v: Constants.expoConfig?.version ?? "" })}</T>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: 24, gap: 14, backgroundColor: theme.bg },
-  h: { fontSize: 28, fontWeight: "800", color: theme.ink },
-  p: { fontSize: 16, lineHeight: 24, color: theme.ink },
+  body: { padding: 24, gap: 16 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 6 },
 });

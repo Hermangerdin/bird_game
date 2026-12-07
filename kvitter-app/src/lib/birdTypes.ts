@@ -8,6 +8,7 @@ export type Bird = {
   latin: string;
   wingspan: string;
   soundUrl: string;
+  soundAsset?: number; // a sound built into the app (only the demo card)
   soundVersion: number; // raised on the server when the sound changes
   xc?: string; // xeno-canto number, for the credits
 };

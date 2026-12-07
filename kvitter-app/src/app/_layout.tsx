@@ -1,27 +1,98 @@
-import { Drawer } from "expo-router/drawer";
+import { Outfit_400Regular } from "@expo-google-fonts/outfit/400Regular";
+import { Outfit_600SemiBold } from "@expo-google-fonts/outfit/600SemiBold";
+import { Outfit_700Bold } from "@expo-google-fonts/outfit/700Bold";
+import { useFonts } from "expo-font";
+import { Drawer, DrawerContentScrollView, DrawerItemList, type DrawerContentComponentProps } from "expo-router/drawer";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
+import { AboutIcon, BirdMark, GearIcon, HomeIcon, QrIcon } from "../components/icons";
+import { T } from "../components/ui";
+import i18n, { phoneLanguage } from "../i18n";
+import { SettingsProvider, useSettings } from "../lib/settings";
 import { theme } from "../lib/theme";
 
-// The hamburger menu. Every screen in src/app/ is a route; the ones listed
-// here get a label in the menu. The player is hidden from the menu because
-// you only reach it by scanning a card.
-export default function Layout() {
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function Root() {
+  const [fontsLoaded] = useFonts({ Outfit_400Regular, Outfit_600SemiBold, Outfit_700Bold });
+  return <SettingsProvider>{fontsLoaded ? <App /> : null}</SettingsProvider>;
+}
+
+function App() {
+  const { settings, ready } = useSettings();
+  const { t } = useTranslation();
+
+  // Follow the language setting ("auto" = the phone's language).
+  useEffect(() => {
+    const lang = settings.language === "auto" ? phoneLanguage() : settings.language;
+    if (i18n.language !== lang) i18n.changeLanguage(lang);
+  }, [settings.language]);
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  if (!ready) return null;
+
   return (
-    <Drawer
-      screenOptions={{
-        headerTintColor: theme.ink,
-        headerStyle: { backgroundColor: theme.bg },
-        headerShadowVisible: false,
-        drawerActiveTintColor: theme.accent,
-        sceneStyle: { backgroundColor: theme.bg },
-      }}
-    >
-      <Drawer.Screen name="index" options={{ drawerLabel: "Hem", title: "" }} />
-      <Drawer.Screen name="skanna" options={{ drawerLabel: "Skanna", title: "Skanna" }} />
-      <Drawer.Screen name="om" options={{ drawerLabel: "Om Kvitter", title: "Om Kvitter" }} />
-      <Drawer.Screen
-        name="spela/[id]"
-        options={{ title: "Lyssna", drawerItemStyle: { display: "none" } }}
-      />
-    </Drawer>
+    <>
+      <StatusBar style="light" />
+      <Drawer
+        drawerContent={(props) => <Menu {...props} />}
+        screenOptions={{
+          headerStyle: { backgroundColor: theme.bgTop },
+          headerTintColor: theme.ink,
+          headerTitleStyle: { fontFamily: theme.font.semibold, fontSize: 18 },
+          headerTitleAlign: "center",
+          headerShadowVisible: false,
+          drawerStyle: { backgroundColor: theme.sheet, width: 290 },
+          drawerActiveBackgroundColor: theme.surface,
+          drawerActiveTintColor: theme.ink,
+          drawerInactiveTintColor: theme.ink,
+          drawerLabelStyle: { fontFamily: theme.font.semibold, fontSize: 16 },
+          drawerItemStyle: { borderRadius: theme.radius },
+          sceneStyle: { backgroundColor: theme.bg },
+          overlayColor: theme.dim,
+        }}
+      >
+        <Drawer.Screen
+          name="index"
+          options={{ title: "", drawerLabel: t("menu.home"), drawerIcon: ({ color }) => <HomeIcon color={String(color)} /> }}
+        />
+        <Drawer.Screen
+          name="skanna"
+          options={{ title: t("scan.title"), drawerLabel: t("menu.scan"), drawerIcon: ({ color }) => <QrIcon color={String(color)} /> }}
+        />
+        <Drawer.Screen
+          name="om"
+          options={{ title: t("about.title"), drawerLabel: t("menu.about"), drawerIcon: ({ color }) => <AboutIcon color={String(color)} /> }}
+        />
+        <Drawer.Screen
+          name="installningar"
+          options={{ title: t("settings.title"), drawerLabel: t("menu.settings"), drawerIcon: ({ color }) => <GearIcon color={String(color)} /> }}
+        />
+        <Drawer.Screen name="spela/[id]" options={{ title: t("play.title"), drawerItemStyle: { display: "none" } }} />
+      </Drawer>
+    </>
   );
 }
+
+function Menu(props: DrawerContentComponentProps) {
+  return (
+    <DrawerContentScrollView {...props} contentContainerStyle={styles.menu}>
+      <View style={styles.brand}>
+        <BirdMark size={38} color={theme.moon} eye={theme.sheet} />
+        <T kind="title">Kvitter</T>
+      </View>
+      <DrawerItemList {...props} />
+    </DrawerContentScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  menu: { paddingTop: 24 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18, paddingBottom: 20 },
+});

@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.example.kvitter"
@@ -21,7 +21,8 @@
       "package": "com.example.kvitter"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single"
     },
     "plugins": [
       "expo-router",
@@ -32,7 +33,10 @@
           "barcodeScannerEnabled": true
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "expo-font",
+      "expo-localization",
+      "expo-splash-screen"
     ],
     "scheme": "kvitter"
   }

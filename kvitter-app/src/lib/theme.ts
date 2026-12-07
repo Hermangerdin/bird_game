@@ -1,14 +1,23 @@
-// One place for the app's look. Swap these values for the style you pick
-// on the plan page; the cards should use the same colours and fonts.
-// These are the "Nordisk minimal" colours as a neutral starting point.
+// Nattsång: night-sky indigo, moon-pale bird, glowing coral buttons.
+// Every colour, font and size the app uses comes from here.
 export const theme = {
-  bg: "#ffffff",
-  ink: "#0e0e0e",
-  muted: "#5b6463",
-  surface: "#eef6f6",
-  accent: "#2a9fa8",
-  onAccent: "#ffffff",
-  line: "rgba(14,14,14,0.14)",
-  radius: 14,
-  space: (n: number) => n * 8,
+  bgTop: "#252d66",
+  bg: "#121735",
+  ink: "#eef0ff",
+  muted: "#b4b9e0",
+  surface: "#1f2759",
+  sheet: "#1b2150",
+  accent: "#ff7a6b",
+  accentSoft: "#ff9d91",
+  onAccent: "#121735",
+  moon: "#f4efd0",
+  line: "rgba(238,240,255,0.22)",
+  dim: "rgba(5,8,25,0.6)",
+  glow: "0 0 18px rgba(255,122,107,0.55)",
+  radius: 16,
+  font: {
+    regular: "Outfit_400Regular",
+    semibold: "Outfit_600SemiBold",
+    bold: "Outfit_700Bold",
+  },
 };
