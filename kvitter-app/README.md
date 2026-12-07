@@ -34,13 +34,14 @@ up, but the look is a neutral placeholder and the server isn't chosen yet.
 | `src/lib/sounds.ts` | Adds the sound version to the sound address from the server |
 | `src/lib/theme.ts` | Colours and sizes: swap in the style you choose |
 | `src/lib/birds.ts` | **Placeholder**: asks the server about a card code (`BIRD_API_URL`) |
+| `src/lib/birdTypes.ts` | The bird data model and a ready-made bird-list source, not used yet |
 | `src/data/credits.ts` | Licences and credits (from `kvitter/licences.csv`) |
 
 ## Useful commands
 
 ```
 npm run typecheck   # check the TypeScript
-npm test            # test the QR code reading
+npm test            # test QR reading and the bird-list source
 ```
 
 ## Building real apps
