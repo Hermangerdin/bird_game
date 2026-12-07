@@ -6,14 +6,14 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { CreditsSheet } from "../../components/CreditsSheet";
 import { HiddenInfo } from "../../components/HiddenInfo";
 import { Button } from "../../components/ui";
-import { getCard } from "../../lib/cards";
+import { getBird } from "../../lib/birds";
 import { LOAD_TIMEOUT_MS, soundUrlFor } from "../../lib/sounds";
 import { theme } from "../../lib/theme";
 
 export default function Player() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const card = getCard(id);
-  const player = useAudioPlayer(soundUrlFor(id));
+  const bird = getBird(id);
+  const player = useAudioPlayer(bird ? soundUrlFor(bird) : null);
   const status = useAudioPlayerStatus(player);
   const [showCredits, setShowCredits] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
@@ -83,10 +83,10 @@ export default function Player() {
         )}
       </View>
 
-      <HiddenInfo key={id} card={card} />
+      <HiddenInfo key={id} bird={bird} />
       <Button title="Skanna nytt kort" onPress={() => router.replace("/skanna")} />
 
-      <CreditsSheet visible={showCredits} onClose={() => setShowCredits(false)} xc={card?.xc} />
+      <CreditsSheet visible={showCredits} onClose={() => setShowCredits(false)} xc={bird?.xc || undefined} />
     </View>
   );
 }

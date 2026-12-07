@@ -30,17 +30,18 @@ up, but the look is a neutral placeholder and the sound website isn't chosen yet
 | `src/app/skanna.tsx` | QR scanner |
 | `src/app/spela/[id].tsx` | Player: loops the sound, (i) credits, hidden info, "Skanna nytt kort" |
 | `src/app/om.tsx` | About page |
-| `src/lib/qr.ts` | Reads a QR code into a card id (old printed cards still work) |
+| `src/lib/qr.ts` | Reads a card's secret QR code (`kvitter://kort/k7f3q`) |
 | `src/lib/sounds.ts` | **Placeholder** sound address: change `SOUND_BASE_URL` |
 | `src/lib/theme.ts` | Colours and sizes: swap in the style you choose |
-| `src/data/cards.ts` | Which card ids exist (from `../soundMap.js`) |
+| `src/lib/birds.ts` | Looks a card code up in the bird list |
+| `src/data/birds.json` | Built-in copy of the bird list (one **sample** bird for now) |
 | `src/data/credits.ts` | Licences and credits (from `kvitter/licences.csv`) |
 
 ## Useful commands
 
 ```
 npm run typecheck   # check the TypeScript
-npm test            # test the QR reading
+npm test            # test the QR code reading
 ```
 
 ## Building real apps
@@ -53,3 +54,6 @@ to your own.
 
 Note: the folder is called `kvitter-app` because `Kvitter/` (the sound
 clean-up tool) already exists, and Windows treats the two names as the same.
+
+The app doesn't use the old web player, `sounds/`, `soundMap.js` or the card
+generator in `python_scripts/`. See `../REPO_INVENTORY.md`.
