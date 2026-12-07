@@ -6,19 +6,35 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { CreditsSheet } from "../../components/CreditsSheet";
 import { HiddenInfo } from "../../components/HiddenInfo";
 import { Button } from "../../components/ui";
-import { getBird } from "../../lib/birds";
+import { fetchBird, type Bird } from "../../lib/birds";
 import { LOAD_TIMEOUT_MS, soundUrlFor } from "../../lib/sounds";
 import { theme } from "../../lib/theme";
 
+type Load = { state: "asking" } | { state: "ready"; bird: Bird } | { state: "unknown" } | { state: "offline" };
+
 export default function Player() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const bird = getBird(id);
+  const [load, setLoad] = useState<Load>({ state: "asking" });
+  const bird = load.state === "ready" ? load.bird : undefined;
   const player = useAudioPlayer(bird ? soundUrlFor(bird) : null);
   const status = useAudioPlayerStatus(player);
   const [showCredits, setShowCredits] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
 
-  // Repeat the sound and start it as soon as it has downloaded.
+  // 1. Ask the server which bird and sound belong to this card.
+  useEffect(() => {
+    let live = true;
+    setLoad({ state: "asking" });
+    fetchBird(id).then((r) => {
+      if (!live) return;
+      setLoad(r.ok ? { state: "ready", bird: r.bird } : { state: r.reason });
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  // 2. Repeat the sound and start it as soon as it has downloaded.
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true });
     player.loop = true;
@@ -38,7 +54,11 @@ export default function Player() {
   // (player.setActiveForLockScreen), use a neutral title like "Kvitter – kort",
   // never the species.
 
-  const loading = !status.isLoaded;
+  let message: string | null = null;
+  if (load.state === "unknown") message = "Det här är inte ett Kvitter-kort.";
+  else if (load.state === "offline" || (!status.isLoaded && timedOut))
+    message = "Ljudet kunde inte hämtas. Kontrollera internet och skanna kortet igen.";
+  const loading = !message && !status.isLoaded;
 
   return (
     <View style={styles.screen}>
@@ -57,18 +77,14 @@ export default function Player() {
       />
 
       <View style={styles.stage}>
-        {loading && !timedOut && (
+        {loading && (
           <>
             <ActivityIndicator size="large" color={theme.accent} />
             <Text style={styles.muted}>Hämtar ljud…</Text>
           </>
         )}
-        {loading && timedOut && (
-          <Text style={styles.muted}>
-            Ljudet kunde inte hämtas. Kontrollera internet och skanna kortet igen.
-          </Text>
-        )}
-        {!loading && (
+        {message && <Text style={styles.muted}>{message}</Text>}
+        {!loading && !message && (
           <>
             <Pressable
               onPress={() => (status.playing ? player.pause() : player.play())}
@@ -83,10 +99,10 @@ export default function Player() {
         )}
       </View>
 
-      <HiddenInfo key={id} bird={bird} />
+      {bird && <HiddenInfo key={id} bird={bird} />}
       <Button title="Skanna nytt kort" onPress={() => router.replace("/skanna")} />
 
-      <CreditsSheet visible={showCredits} onClose={() => setShowCredits(false)} xc={bird?.xc || undefined} />
+      <CreditsSheet visible={showCredits} onClose={() => setShowCredits(false)} xc={bird?.xc} />
     </View>
   );
 }

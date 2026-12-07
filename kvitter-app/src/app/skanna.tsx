@@ -4,7 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../components/ui";
-import { birdFromQr } from "../lib/birds";
+import { parseCardCode } from "../lib/qr";
 import { theme } from "../lib/theme";
 
 export default function Scan() {
@@ -30,10 +30,10 @@ export default function Scan() {
   const onScanned = useCallback((result: BarcodeScanningResult) => {
     if (busy.current) return;
     busy.current = true;
-    const bird = birdFromQr(result.data);
-    if (bird) {
+    const code = parseCardCode(result.data);
+    if (code) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.push({ pathname: "/spela/[id]", params: { id: bird.code } });
+      router.push({ pathname: "/spela/[id]", params: { id: code } });
     } else {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       setMessage("Det här är inte ett Kvitter-kort. Försök med ett annat.");

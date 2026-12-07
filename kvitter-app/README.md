@@ -4,7 +4,7 @@ One shared project that builds both the Android and the iPhone app, made with
 [Expo](https://expo.dev) (React Native + TypeScript).
 
 This is a **starter scaffold**: the screens, menu, scanner and player are wired
-up, but the look is a neutral placeholder and the sound website isn't chosen yet.
+up, but the look is a neutral placeholder and the server isn't chosen yet.
 
 ## Try it on your phone (Windows is fine)
 
@@ -31,10 +31,9 @@ up, but the look is a neutral placeholder and the sound website isn't chosen yet
 | `src/app/spela/[id].tsx` | Player: loops the sound, (i) credits, hidden info, "Skanna nytt kort" |
 | `src/app/om.tsx` | About page |
 | `src/lib/qr.ts` | Reads a card's secret QR code (`kvitter://kort/k7f3q`) |
-| `src/lib/sounds.ts` | **Placeholder** sound address: change `SOUND_BASE_URL` |
+| `src/lib/sounds.ts` | Adds the sound version to the sound address from the server |
 | `src/lib/theme.ts` | Colours and sizes: swap in the style you choose |
-| `src/lib/birds.ts` | Looks a card code up in the bird list |
-| `src/data/birds.json` | Built-in copy of the bird list (one **sample** bird for now) |
+| `src/lib/birds.ts` | **Placeholder**: asks the server about a card code (`BIRD_API_URL`) |
 | `src/data/credits.ts` | Licences and credits (from `kvitter/licences.csv`) |
 
 ## Useful commands
@@ -55,5 +54,5 @@ to your own.
 Note: the folder is called `kvitter-app` because `Kvitter/` (the sound
 clean-up tool) already exists, and Windows treats the two names as the same.
 
-The app doesn't use the old web player, `sounds/`, `soundMap.js` or the card
-generator in `python_scripts/`. See `../REPO_INVENTORY.md`.
+The app doesn't use the old web player, `sounds/`, `soundMap.js`, `herman_testing/` or
+`python_scripts/`. See `../REPO_INVENTORY.md`.

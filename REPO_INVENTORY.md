@@ -4,8 +4,8 @@ A snapshot of what is in this repository (master as of 2026-12-07) and a guess
 at what is still in use. **Nothing has been moved, changed or deleted.** The
 "Guess" column is a suggestion for you to confirm.
 
-Background: the new Kvitter app (`kvitter-app/`) uses a new bird list and new
-cards made from scratch. The GitHub-hosted sounds don't have the right licence,
+Background: the new Kvitter app (`kvitter-app/`) gets its bird data from a
+server, and the cards will be made from scratch. The GitHub-hosted sounds don't have the right licence,
 and the old card generator was a proof of concept. Anything that only served
 those is marked as deprecated.
 
@@ -24,7 +24,7 @@ those is marked as deprecated.
 | `output_cards/` | 467 generated card images (`card_0_f.jpg`, `card_0_b.jpg` and timestamped copies). | 2025-06-16 | 4.6 MB | No | **Deprecate.** Generated output of the old generator. |
 | `output/` | `playing_cards.pdf` and `playing_cards.zip` from the old generator. | 2025-06-18 | 42 MB | No | **Deprecate.** |
 | `data/` | `sounds.json` with three placeholder entries ("Sound 1" … "Sound 3"). Nothing reads it. | 2025-05-29 | 8 KB | No | **Deprecate.** Leftover from the first commit. |
-| `herman_testing/` | `bird_selection.py`, a list of ~150 common Swedish birds and a check against `Fågelinfo.xlsx` (sheet "Nya fåglar"), plus a copy of `Fågelinfo.xlsx`. | 2026-11-29 | 52 KB | No code depends on it | **Unsure.** Probably an early version of the bird selection. Keep only if the 150-bird list helps with the new list. |
+| `herman_testing/` | `bird_selection.py`, an old list of ~150 common Swedish birds and a check against `Fågelinfo.xlsx` (sheet "Nya fåglar"), plus a copy of `Fågelinfo.xlsx`. | 2026-11-29 | 52 KB | No | **Deprecate.** Old; bird data for the app will come from the server. |
 | `.vscode/` | Editor setting (`python.REPL.enableREPLSmartSend`). | 2025-06-16 | 8 KB | Editor only | **Keep.** Harmless. |
 
 ## Files in the repo root

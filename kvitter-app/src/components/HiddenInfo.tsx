@@ -27,7 +27,7 @@ export function HiddenInfo({ bird }: { bird: Bird | undefined }) {
         <View style={styles.body}>
           {bird ? (
             <>
-              <Text style={styles.name}>{bird.name_sv}</Text>
+              <Text style={styles.name}>{bird.name}</Text>
               <Text style={styles.latin}>{bird.latin}</Text>
               <Text style={styles.text}>Vingspann: {bird.wingspan}</Text>
               {bird.xc ? <Text style={styles.warn}>Inspelning {bird.xc}</Text> : null}
