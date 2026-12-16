@@ -4,7 +4,8 @@ One shared project that builds both the Android and the iPhone app, made with
 [Expo](https://expo.dev) (React Native + TypeScript).
 
 Style: **Nattsång** (night indigo, coral buttons, Outfit font), set in
-`src/lib/theme.ts`. The server isn't chosen yet, so the app has a **demo card**
+`src/lib/theme.ts`. Bird info and sounds come from the Birdster server
+(`birdster-audio-server`, a Cloudflare Worker). There is also a **demo card**
 with a made-up sound: on the Skanna screen tap "Inget kort? Prova demoljudet",
 or scan a QR code containing `kvitter://kort/demo`.
 
@@ -35,10 +36,10 @@ or scan a QR code containing `kvitter://kort/demo`.
 | `src/app/installningar.tsx` | Settings: language, play time, offline |
 | `src/i18n/sv.ts`, `en.ts` | Every text in Swedish and English |
 | `src/lib/settings.tsx` | Saves the settings on the phone |
-| `src/lib/qr.ts` | Reads a card's secret QR code (`kvitter://kort/k7f3q`) |
+| `src/lib/qr.ts` | Reads a card's QR code: the Latin name in base64 (`VGV0cmFvIHVyb2dhbGx1cw==` = Tetrao urogallus) |
 | `src/lib/sounds.ts` | Adds the sound version to the sound address from the server |
 | `src/lib/theme.ts` | Nattsång colours, font and sizes |
-| `src/lib/birds.ts` | **Placeholder**: asks the server about a card code (`BIRD_API_URL`) |
+| `src/lib/birds.ts` | Asks the Birdster server about a card code (`BIRD_API_URL`) |
 | `src/lib/birdTypes.ts` | The bird data model and a ready-made bird-list source, not used yet |
 | `src/data/credits.ts` | Licences and credits (from `kvitter/licences.csv`) |
 
