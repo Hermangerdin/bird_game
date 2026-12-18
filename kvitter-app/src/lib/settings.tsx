@@ -7,16 +7,12 @@ export type Settings = {
   theme: ThemeName;
   language: "auto" | "sv" | "en";
   playSeconds: 30 | 60 | 120 | 0; // 0 = no limit
-  downloadAll: boolean;
-  wifiOnly: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "faltdagbok",
   language: "auto",
   playSeconds: 60,
-  downloadAll: false,
-  wifiOnly: true,
 };
 
 const KEY = "kvitter.settings.v1";
@@ -31,7 +27,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
-        if (raw) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) });
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        delete saved.downloadAll; // settings from older versions
+        delete saved.wifiOnly;
+        setSettings({ ...DEFAULT_SETTINGS, ...saved });
       })
       .catch(() => {})
       .finally(() => setReady(true));

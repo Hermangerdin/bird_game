@@ -1,12 +1,10 @@
 import type { AudioSource } from "expo-audio";
 import type { Bird } from "./birds";
 
-// Where to play a bird's sound from. The version is added to the address so
-// a changed sound is fetched again instead of an old copy being reused.
+// Where to play a bird's sound from: streamed from GET /v1/bird/{id}/audio
+// (or built into the app for the demo card).
 export function soundSourceFor(bird: Bird): AudioSource {
-  if (bird.soundAsset) return bird.soundAsset;
-  const sep = bird.soundUrl.includes("?") ? "&" : "?";
-  return { uri: `${bird.soundUrl}${sep}v=${bird.soundVersion}` };
+  return bird.soundAsset ?? { uri: bird.soundUrl };
 }
 
 // How long to wait before telling the player the download failed.

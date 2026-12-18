@@ -33,15 +33,11 @@ export function HiddenInfo({ bird }: { bird: Bird }) {
         <View style={styles.body}>
           <T style={styles.name}>{bird.name}</T>
           <T style={styles.latin}>{bird.latin}</T>
+          {bird.wingspan ? (
           <View style={styles.row}>
             <T kind="muted">{t("info.wingspan")}</T>
             <T>{bird.wingspan}</T>
           </View>
-          {bird.xc ? (
-            <View style={styles.row}>
-              <T kind="muted">{t("info.recording")}</T>
-              <T>{bird.xc}</T>
-            </View>
           ) : null}
         </View>
       )}
