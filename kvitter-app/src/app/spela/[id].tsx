@@ -1,7 +1,7 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Drawer } from "expo-router/drawer";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { CreditsSheet } from "../../components/CreditsSheet";
@@ -67,6 +67,20 @@ export default function Player() {
       setRunning(true);
     }
   }, [bird, status.isLoaded, status.duration, player]);
+
+  // Stop the sound when leaving this screen (menu, back button, new scan).
+  // The menu keeps the screen alive in the background, so pause it here.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        try {
+          player.pause();
+        } catch {}
+        setRunning(false);
+      },
+      [player],
+    ),
+  );
 
   // 3. The play timer counts down only while the sound is meant to play.
   useEffect(() => {
