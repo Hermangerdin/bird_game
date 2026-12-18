@@ -1,3 +1,5 @@
 *.png
 *.jpg
 *.pdf
+# The Kvitter app's icons are real source files
+!kvitter-app/assets/*.png

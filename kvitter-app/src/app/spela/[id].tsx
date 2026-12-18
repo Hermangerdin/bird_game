@@ -19,7 +19,7 @@ type Load = { state: "asking" } | { state: "ready"; bird: Bird } | { state: "unk
 
 export default function Player() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { settings } = useSettings();
   const limit = settings.playSeconds; // 0 = no limit
 
@@ -43,7 +43,7 @@ export default function Player() {
     setLeft(limit);
     setRunning(false);
     started.current = false;
-    fetchBird(id, t).then((r) => {
+    fetchBird(id, t, i18n.language).then((r) => {
       if (live) setLoad(r.ok ? { state: "ready", bird: r.bird } : { state: r.reason });
     });
     return () => {

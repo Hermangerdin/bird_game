@@ -3,15 +3,16 @@ import type { Bird, BirdResult, BirdSource } from "./birdTypes";
 export type { Bird, BirdList, BirdResult, BirdSource } from "./birdTypes";
 export { changedSounds, listSource } from "./birdTypes";
 
-// Bird data comes from the server. How it is organised there isn't decided
-// yet, so this is a PLACEHOLDER: it asks BIRD_API_URL about one card code and
-// expects one Bird as JSON (404 = unknown card).
-export const BIRD_API_URL = "https://example.com/kvitter/kort/"; // PLACEHOLDER
+// Bird data comes from the Birdster server (a Cloudflare Worker, repo
+// birdster-audio-server). The app asks BIRD_API_URL about one card code and
+// gets one Bird as JSON (404 = unknown card). The code is the bird's Latin
+// name in base64; the server decodes it and returns the info and a sound URL.
+export const BIRD_API_URL = "https://birdster-audio-server.damp-bar-f4e4.workers.dev/kort/";
 
 export const serverLookupSource: BirdSource = {
-  async lookup(code): Promise<BirdResult> {
+  async lookup(code, lang): Promise<BirdResult> {
     try {
-      const res = await fetch(`${BIRD_API_URL}${encodeURIComponent(code)}`);
+      const res = await fetch(`${BIRD_API_URL}${encodeURIComponent(code)}?lang=${lang}`);
       if (res.status === 404) return { ok: false, reason: "unknown" };
       if (!res.ok) return { ok: false, reason: "offline" };
       return { ok: true, bird: await res.json() };
@@ -44,7 +45,7 @@ export function demoBird(t: (key: string) => string): Bird {
   };
 }
 
-export function fetchBird(code: string, t: (key: string) => string): Promise<BirdResult> {
+export function fetchBird(code: string, t: (key: string) => string, lang: string): Promise<BirdResult> {
   if (code === DEMO_CODE) return Promise.resolve({ ok: true, bird: demoBird(t) });
-  return activeSource.lookup(code);
+  return activeSource.lookup(code, lang === "en" ? "en" : "sv");
 }

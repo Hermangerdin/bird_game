@@ -3,7 +3,7 @@
 
 // What the app needs to know about the bird behind one card.
 export type Bird = {
-  code: string; // the secret code printed in the card's QR code
+  code: string; // the card's QR code: the Latin name in base64
   name: string; // in the app's current language
   latin: string;
   wingspan: string;
@@ -27,7 +27,7 @@ export type BirdResult =
 // The rest of the app only talks to this, so the way bird data is fetched
 // can change without touching the screens.
 export interface BirdSource {
-  lookup(code: string): Promise<BirdResult>;
+  lookup(code: string, lang: "sv" | "en"): Promise<BirdResult>;
 }
 
 // A BirdSource backed by a full bird list. Not used yet: plug it in once
