@@ -1,14 +1,49 @@
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from "react-native";
-import { theme } from "../lib/theme";
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
+import { makeStyles, useTheme } from "../lib/theme";
+import { BirdMark } from "./icons";
 
-// Night-sky background used by every screen.
+// The background behind every screen: night sky (Nattsång) or paper with
+// soft watercolour blooms like the card backs (Fältdagbok).
 export function Screen({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const t = useTheme();
+  const styles = useStyles();
+  if (t.name === "faltdagbok") {
+    return (
+      <View style={[styles.screen, { backgroundColor: t.bg }]}>
+        <Blooms />
+        <View style={[styles.inner, style]}>{children}</View>
+      </View>
+    );
+  }
   return (
-    <LinearGradient colors={[theme.bgTop, theme.bg]} locations={[0, 0.6]} style={styles.screen}>
+    <LinearGradient colors={[t.bgTop, t.bg]} locations={[0, 0.6]} style={styles.screen}>
       <View style={[styles.inner, style]}>{children}</View>
     </LinearGradient>
+  );
+}
+
+// Same colours as the blooms on the printed card backs (make_faltdagbok.py).
+function Blooms() {
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <Defs>
+        <RadialGradient id="blue" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor="rgb(150,186,214)" stopOpacity={0.34} />
+          <Stop offset="1" stopColor="rgb(150,186,214)" stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id="green" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor="rgb(170,196,140)" stopOpacity={0.4} />
+          <Stop offset="1" stopColor="rgb(170,196,140)" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Ellipse cx={50} cy={30} rx={75} ry={30} fill="url(#blue)" />
+      <Ellipse cx={50} cy={104} rx={65} ry={16} fill="url(#green)" />
+    </Svg>
+    </View>
   );
 }
 
@@ -20,6 +55,8 @@ type ButtonProps = Omit<PressableProps, "style"> & {
 };
 
 export function Button({ title, icon, variant = "primary", style, ...rest }: ButtonProps) {
+  const t = useTheme();
+  const styles = useStyles();
   const ghost = variant === "ghost";
   return (
     <Pressable
@@ -28,33 +65,46 @@ export function Button({ title, icon, variant = "primary", style, ...rest }: But
       {...rest}
     >
       {icon}
-      <Text style={[styles.buttonText, { color: ghost ? theme.ink : theme.onAccent }]}>{title}</Text>
+      <Text style={[styles.buttonText, { color: ghost ? t.ink : t.onAccent }]}>{title}</Text>
     </Pressable>
   );
 }
 
 export function T({ style, kind = "body", ...rest }: TextProps & { kind?: "body" | "muted" | "title" | "label" }) {
+  const styles = useStyles();
   return <Text style={[styles[kind], style]} {...rest} />;
 }
 
-const styles = StyleSheet.create({
+// "Kvitter" with the bird. Fältdagbok writes it by hand in Caveat, like the cards.
+export function Wordmark({ size, birdSize }: { size?: number; birdSize: number }) {
+  const t = useTheme();
+  const fontSize = size ?? t.size.brand;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <BirdMark size={birdSize} color={t.moon} eye={t.name === "faltdagbok" ? t.bg : t.surface} />
+      <Text style={{ color: t.ink, fontFamily: t.font.brand, fontSize, lineHeight: fontSize * 1.15 }}>Kvitter</Text>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
   screen: { flex: 1 },
   inner: { flex: 1, padding: 20, gap: 16 },
   button: {
     flexDirection: "row",
     gap: 10,
-    borderRadius: theme.radius,
+    borderRadius: t.radius,
     paddingVertical: 16,
     paddingHorizontal: 20,
     alignItems: "center",
     justifyContent: "center",
     minHeight: 56,
   },
-  primary: { backgroundColor: theme.accent, boxShadow: theme.glow },
-  ghost: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: theme.line },
-  buttonText: { fontSize: 18, fontFamily: theme.font.bold },
-  body: { color: theme.ink, fontSize: 16, lineHeight: 23, fontFamily: theme.font.regular },
-  muted: { color: theme.muted, fontSize: 14, lineHeight: 20, fontFamily: theme.font.regular },
-  title: { color: theme.ink, fontSize: 28, lineHeight: 32, fontFamily: theme.font.bold },
-  label: { color: theme.ink, fontSize: 16, fontFamily: theme.font.semibold },
-});
+  primary: { backgroundColor: t.accent, boxShadow: t.glow },
+  ghost: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: t.name === "faltdagbok" ? t.accentSoft : t.line },
+  buttonText: { fontSize: t.size.button, fontFamily: t.font.bold },
+  body: { color: t.ink, fontSize: t.size.body, lineHeight: Math.round(t.size.body * 1.4), fontFamily: t.font.regular },
+  muted: { color: t.muted, fontSize: t.size.muted, lineHeight: Math.round(t.size.muted * 1.4), fontFamily: t.font.regular },
+  title: { color: t.ink, fontSize: t.size.title, lineHeight: Math.round(t.size.title * 1.15), fontFamily: t.font.bold },
+  label: { color: t.ink, fontSize: t.size.label, fontFamily: t.font.semibold },
+}));

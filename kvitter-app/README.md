@@ -3,8 +3,13 @@
 One shared project that builds both the Android and the iPhone app, made with
 [Expo](https://expo.dev) (React Native + TypeScript).
 
-Style: **Nattsång** (night indigo, coral buttons, Outfit font), set in
-`src/lib/theme.ts`. Bird info and sounds come from the Birdster server
+Two looks, picked under Inställningar > Utseende and set in `src/lib/theme.ts`:
+
+- **Fältdagbok** (default): the printed cards' style. Light beige paper, dark
+  brown ink, Cormorant Garamond with "Kvitter" handwritten in Caveat, and soft
+  blue and green watercolour blooms. The fonts in `assets/fonts/` are the same
+  files as in `birdster_cards/fonts/`.
+- **Nattsång**: night indigo, coral buttons, Outfit font. Bird info and sounds come from the Birdster server
 (`birdster-audio-server`, a Cloudflare Worker). There is also a **demo card**
 with a made-up sound: on the Skanna screen tap "Inget kort? Prova demoljudet",
 or scan a QR code containing `kvitter://kort/demo`.
@@ -33,12 +38,12 @@ or scan a QR code containing `kvitter://kort/demo`.
 | `src/app/skanna.tsx` | QR scanner |
 | `src/app/spela/[id].tsx` | Player: loops the sound, (i) credits, hidden info, "Skanna nytt kort" |
 | `src/app/om.tsx` | About page |
-| `src/app/installningar.tsx` | Settings: language, play time, offline |
+| `src/app/installningar.tsx` | Settings: look, language, play time, offline |
 | `src/i18n/sv.ts`, `en.ts` | Every text in Swedish and English |
 | `src/lib/settings.tsx` | Saves the settings on the phone |
 | `src/lib/qr.ts` | Reads a card's QR code: the Latin name in base64 (`VGV0cmFvIHVyb2dhbGx1cw==` = Tetrao urogallus) |
 | `src/lib/sounds.ts` | Adds the sound version to the sound address from the server |
-| `src/lib/theme.ts` | Nattsång colours, font and sizes |
+| `src/lib/theme.ts` | Both looks (Fältdagbok, Nattsång): colours, fonts and sizes, plus `useTheme()` and `makeStyles()` |
 | `src/lib/birds.ts` | Asks the Birdster server about a card code (`BIRD_API_URL`) |
 | `src/lib/birdTypes.ts` | The bird data model and a ready-made bird-list source, not used yet |
 | `src/data/credits.ts` | Licences and credits (from `kvitter/licences.csv`) |

@@ -50,6 +50,11 @@ export const en: typeof sv = {
   },
   settings: {
     title: "Settings",
+    look: "Look",
+    faltdagbok: "Fältdagbok (field diary)",
+    faltdagbokNote: "Light paper and brown ink, like the cards",
+    nattsang: "Nattsång (night song)",
+    nattsangNote: "Dark night sky with coral buttons",
     language: "Language",
     auto: "Same as the phone",
     autoNow: "{{lang}} right now",

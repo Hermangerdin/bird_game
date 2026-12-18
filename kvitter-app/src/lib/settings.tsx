@@ -1,8 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { ThemeName } from "./theme";
 
 // Everything on the Inställningar screen. Saved on the phone.
 export type Settings = {
+  theme: ThemeName;
   language: "auto" | "sv" | "en";
   playSeconds: 30 | 60 | 120 | 0; // 0 = no limit
   downloadAll: boolean;
@@ -10,6 +12,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
+  theme: "faltdagbok",
   language: "auto",
   playSeconds: 60,
   downloadAll: false,

@@ -3,15 +3,17 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { BirdMark, QrIcon } from "../components/icons";
 import { Button, Screen, T } from "../components/ui";
-import { theme } from "../lib/theme";
+import { makeStyles, useTheme } from "../lib/theme";
 
 export default function Home() {
+  const theme = useTheme();
+  const styles = useStyles();
   const { t } = useTranslation();
   return (
     <Screen style={{ paddingBottom: 36 }}>
       <View style={styles.center}>
         <View style={styles.moon}>
-          <BirdMark size={104} color={theme.moon} eye={theme.surface} />
+          <BirdMark size={104} color={theme.moon} eye={theme.name === "faltdagbok" ? theme.bg : theme.surface} />
         </View>
         <T style={styles.title}>Kvitter</T>
         <T kind="muted" style={styles.tagline}>{t("home.tagline")}</T>
@@ -21,7 +23,7 @@ export default function Home() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14 },
   moon: {
     width: 168,
@@ -30,8 +32,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.surface,
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "0 0 40px rgba(244,239,208,0.18)",
+    boxShadow: theme.moonGlow,
   },
-  title: { fontSize: 56, lineHeight: 62, fontFamily: theme.font.bold, marginTop: 8 },
-  tagline: { fontSize: 17, lineHeight: 24, textAlign: "center" },
-});
+  title: { fontSize: theme.size.brand, lineHeight: Math.round(theme.size.brand * 1.12), fontFamily: theme.font.brand, marginTop: 8 },
+  tagline: { fontSize: theme.size.muted + 3, lineHeight: Math.round((theme.size.muted + 3) * 1.4), textAlign: "center" },
+}));

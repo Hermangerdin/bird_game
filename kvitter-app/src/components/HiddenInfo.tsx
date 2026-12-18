@@ -2,13 +2,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { Bird } from "../lib/birds";
-import { theme } from "../lib/theme";
+import { makeStyles, useTheme } from "../lib/theme";
 import { ChevronDown, ChevronUp } from "./icons";
 import { T } from "./ui";
 
 // The drop-down under the player. Always starts closed, and the parent gives
 // it a new `key` for every card so it closes again on the next scan.
 export function HiddenInfo({ bird }: { bird: Bird }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
@@ -47,11 +49,12 @@ export function HiddenInfo({ bird }: { bird: Bird }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   box: { borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radius },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14, minHeight: 56 },
   body: { borderTopWidth: 1, borderTopColor: theme.line, padding: 14, gap: 4 },
-  name: { fontSize: 26, lineHeight: 30, fontFamily: theme.font.bold },
-  latin: { fontStyle: "italic", color: theme.muted, marginBottom: 6 },
+  name: { fontSize: theme.size.title - 2, lineHeight: Math.round((theme.size.title - 2) * 1.15), fontFamily: theme.font.bold },
+  // Nattsång has no italic font, so it slants the regular one.
+  latin: { fontFamily: theme.font.italic, fontStyle: theme.font.italic === theme.font.regular ? "italic" : "normal", color: theme.muted, marginBottom: 6 },
   row: { flexDirection: "row", justifyContent: "space-between" },
-});
+}));

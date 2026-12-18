@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
-import { theme } from "../lib/theme";
+import { makeStyles, useTheme } from "../lib/theme";
 
 // Moving bars while the sound plays. Purely decoration: it shows nothing
 // about the bird.
 export function Waveform({ playing, bars = 26, height = 120 }: { playing: boolean; bars?: number; height?: number }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const heights = useMemo(() => {
     let s = 11;
     return Array.from({ length: bars }, () => {
@@ -43,7 +45,7 @@ export function Waveform({ playing, bars = 26, height = 120 }: { playing: boolea
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   wrap: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
-  bar: { width: 5, borderRadius: 3, backgroundColor: theme.accent },
-});
+  bar: { width: 5, borderRadius: 3, backgroundColor: theme.wave },
+}));

@@ -48,6 +48,11 @@ export const sv = {
   },
   settings: {
     title: "Inställningar",
+    look: "Utseende",
+    faltdagbok: "Fältdagbok",
+    faltdagbokNote: "Ljust papper och brunt bläck, som korten",
+    nattsang: "Nattsång",
+    nattsangNote: "Mörk natthimmel med korallröda knappar",
     language: "Språk",
     auto: "Samma som telefonen",
     autoNow: "{{lang}} just nu",
