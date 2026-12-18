@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Screen, T } from "../components/ui";
 import { phoneLanguage } from "../i18n";
 import { useSettings, type Settings } from "../lib/settings";
@@ -14,8 +14,6 @@ export default function SettingsScreen() {
   const styles = useStyles();
   const { t } = useTranslation();
   const { settings, update } = useSettings();
-  // Switch colours for the web preview (ignored on phones).
-  const WEB_SWITCH = { activeThumbColor: "#ffffff", activeTrackColor: theme.accent } as object;
 
   const themeOptions = (Object.keys(THEMES) as Settings["theme"][]).map((name) => ({
     value: name,
@@ -97,33 +95,6 @@ export default function SettingsScreen() {
           })}
         </View>
         <T kind="muted">{t("settings.playTimeNote")}</T>
-
-        <T kind="label" style={styles.section}>{t("settings.offline")}</T>
-        <View style={styles.group}>
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <T kind="label">{t("settings.downloadAll")}</T>
-              <T kind="muted">{t("settings.downloadAllNote")}</T>
-            </View>
-            <Switch
-              value={settings.downloadAll}
-              onValueChange={(v) => update({ downloadAll: v })}
-              trackColor={{ false: theme.line, true: theme.accent }}
-              thumbColor="#ffffff"
-              {...WEB_SWITCH}
-            />
-          </View>
-          <View style={[styles.row, styles.divider]}>
-            <T kind="label" style={{ flex: 1 }}>{t("settings.wifiOnly")}</T>
-            <Switch
-              value={settings.wifiOnly}
-              onValueChange={(v) => update({ wifiOnly: v })}
-              trackColor={{ false: theme.line, true: theme.accent }}
-              thumbColor="#ffffff"
-              {...WEB_SWITCH}
-            />
-          </View>
-        </View>
 
         <T kind="muted" style={styles.saved}>{t("settings.saved")}</T>
       </ScrollView>

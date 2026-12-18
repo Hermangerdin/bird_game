@@ -8,7 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { AboutIcon, GearIcon, HomeIcon, QrIcon } from "../components/icons";
+import { AboutIcon, GearIcon, HomeIcon } from "../components/icons";
 import { Wordmark } from "../components/ui";
 import i18n, { phoneLanguage } from "../i18n";
 import { SettingsProvider, useSettings } from "../lib/settings";
@@ -74,7 +74,8 @@ function App() {
         />
         <Drawer.Screen
           name="skanna"
-          options={{ title: t("scan.title"), drawerLabel: t("menu.scan"), drawerIcon: ({ color }) => <QrIcon color={String(color)} /> }}
+          // Not in the menu: Skanna is reached from the button on Hem and in the player.
+          options={{ title: t("scan.title"), drawerItemStyle: { display: "none" } }}
         />
         <Drawer.Screen
           name="om"

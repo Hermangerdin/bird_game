@@ -189,7 +189,7 @@ export default function Player() {
       <View style={{ flexGrow: 0 }} />
       <Button title={t("play.newCard")} icon={<QrIcon color={theme.onAccent} />} onPress={() => router.replace("/skanna")} />
 
-      <CreditsSheet visible={showCredits} onClose={() => setShowCredits(false)} xc={bird?.xc} />
+      <CreditsSheet visible={showCredits} onClose={() => setShowCredits(false)} code={bird?.code} />
     </Screen>
   );
 }

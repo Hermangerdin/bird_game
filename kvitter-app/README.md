@@ -9,8 +9,11 @@ Two looks, picked under Inställningar > Utseende and set in `src/lib/theme.ts`:
   brown ink, Cormorant Garamond with "Kvitter" handwritten in Caveat, and soft
   blue and green watercolour blooms. The fonts in `assets/fonts/` are the same
   files as in `birdster_cards/fonts/`.
-- **Nattsång**: night indigo, coral buttons, Outfit font. Bird info and sounds come from the Birdster server
-(`birdster-audio-server`, a Cloudflare Worker). There is also a **demo card**
+- **Nattsång**: night indigo, coral buttons, Outfit font.
+
+Bird info, sounds and licences come from the Kvitter server API v1
+(`birdster-audio-server`, a Cloudflare Worker), see `src/lib/api.ts`. Sounds
+are streamed and looped, never saved on the phone. There is also a **demo card**
 with a made-up sound: on the Skanna screen tap "Inget kort? Prova demoljudet",
 or scan a QR code containing `kvitter://kort/demo`.
 
@@ -33,26 +36,25 @@ or scan a QR code containing `kvitter://kort/demo`.
 
 | File | What it does |
 | --- | --- |
-| `src/app/_layout.tsx` | Hamburger menu (Hem, Skanna, Om Kvitter) |
+| `src/app/_layout.tsx` | Hamburger menu (Hem, Om Kvitter, Inställningar) |
 | `src/app/index.tsx` | Hem: "Kvitter" and the Skanna button |
 | `src/app/skanna.tsx` | QR scanner |
 | `src/app/spela/[id].tsx` | Player: loops the sound, (i) credits, hidden info, "Skanna nytt kort" |
-| `src/app/om.tsx` | About page |
-| `src/app/installningar.tsx` | Settings: look, language, play time, offline |
+| `src/app/om.tsx` | About page: game text, rules and contact from the server |
+| `src/app/installningar.tsx` | Settings: look, language, play time |
 | `src/i18n/sv.ts`, `en.ts` | Every text in Swedish and English |
 | `src/lib/settings.tsx` | Saves the settings on the phone |
 | `src/lib/qr.ts` | Reads a card's QR code: the Latin name in base64 (`VGV0cmFvIHVyb2dhbGx1cw==` = Tetrao urogallus) |
-| `src/lib/sounds.ts` | Adds the sound version to the sound address from the server |
+| `src/lib/sounds.ts` | Where the player streams a sound from |
 | `src/lib/theme.ts` | Both looks (Fältdagbok, Nattsång): colours, fonts and sizes, plus `useTheme()` and `makeStyles()` |
-| `src/lib/birds.ts` | Asks the Birdster server about a card code (`BIRD_API_URL`) |
-| `src/lib/birdTypes.ts` | The bird data model and a ready-made bird-list source, not used yet |
-| `src/data/credits.ts` | Licences and credits (from `kvitter/licences.csv`) |
+| `src/lib/birds.ts` | Turns a card code into the bird the player shows (and the demo card) |
+| `src/lib/api.ts` | Talks to the Kvitter server API v1 (bird info, sound, licence, rules, game info, contact) |
 
 ## Useful commands
 
 ```
 npm run typecheck   # check the TypeScript
-npm test            # test QR reading and the bird-list source
+npm test            # test QR reading, API addresses and wingspan text
 ```
 
 ## Building real apps

@@ -1,31 +1,16 @@
-import type { Bird, BirdResult, BirdSource } from "./birdTypes";
+import { birdUrl, formatWingspan, getBirdInfo, type Lang } from "./api";
 
-export type { Bird, BirdList, BirdResult, BirdSource } from "./birdTypes";
-export { changedSounds, listSource } from "./birdTypes";
-
-// Bird data comes from the Birdster server (a Cloudflare Worker, repo
-// birdster-audio-server). The app asks BIRD_API_URL about one card code and
-// gets one Bird as JSON (404 = unknown card). The code is the bird's Latin
-// name in base64; the server decodes it and returns the info and a sound URL.
-export const BIRD_API_URL = "https://birdster-audio-server.damp-bar-f4e4.workers.dev/kort/";
-
-export const serverLookupSource: BirdSource = {
-  async lookup(code, lang): Promise<BirdResult> {
-    try {
-      const res = await fetch(`${BIRD_API_URL}${encodeURIComponent(code)}?lang=${lang}`);
-      if (res.status === 404) return { ok: false, reason: "unknown" };
-      if (!res.ok) return { ok: false, reason: "offline" };
-      return { ok: true, bird: await res.json() };
-    } catch {
-      return { ok: false, reason: "offline" };
-    }
-  },
+// What the player needs to know about the bird behind one card.
+export type Bird = {
+  code: string; // the card's QR code: the Latin name in URL-safe base64
+  name: string; // in the app's current language
+  latin: string;
+  wingspan: string; // ready to show, e.g. "19 cm (17,5–20 cm)"
+  soundUrl: string; // streamed and looped, never saved on the phone
+  soundAsset?: number; // a sound built into the app (only the demo card)
 };
 
-// The one place that decides where bird data comes from. When the server
-// offers a whole bird list, fetch and keep it, then switch this to
-// listSource(theList). No screen needs to change.
-export const activeSource: BirdSource = serverLookupSource;
+export type BirdResult = { ok: true; bird: Bird } | { ok: false; reason: "unknown" | "offline" };
 
 // A demo card that works without a server, for testing. Its sound is a
 // made-up chirp built into the app, so there is no licence to worry about.
@@ -41,11 +26,24 @@ export function demoBird(t: (key: string) => string): Bird {
     wingspan: t("demo.wingspan"),
     soundUrl: "",
     soundAsset: require("../../assets/demo/demo-sang.mp3"),
-    soundVersion: 1,
   };
 }
 
-export function fetchBird(code: string, t: (key: string) => string, lang: string): Promise<BirdResult> {
-  if (code === DEMO_CODE) return Promise.resolve({ ok: true, bird: demoBird(t) });
-  return activeSource.lookup(code, lang === "en" ? "en" : "sv");
+// Asks the server (GET /v1/bird/{id}/info) which bird a card belongs to.
+export async function fetchBird(code: string, t: (key: string) => string, lang: string): Promise<BirdResult> {
+  if (code === DEMO_CODE) return { ok: true, bird: demoBird(t) };
+  const l: Lang = lang === "en" ? "en" : "sv";
+  const r = await getBirdInfo(code, l);
+  if (!r.ok) return r;
+  const b = r.data;
+  return {
+    ok: true,
+    bird: {
+      code,
+      name: b.name,
+      latin: b.latinName,
+      wingspan: formatWingspan(b, l),
+      soundUrl: birdUrl(code, "audio"),
+    },
+  };
 }
