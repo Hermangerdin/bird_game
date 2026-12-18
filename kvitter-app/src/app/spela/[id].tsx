@@ -13,11 +13,13 @@ import { formatTime } from "../../i18n";
 import { fetchBird, type Bird } from "../../lib/birds";
 import { useSettings } from "../../lib/settings";
 import { LOAD_TIMEOUT_MS, soundSourceFor } from "../../lib/sounds";
-import { theme } from "../../lib/theme";
+import { makeStyles, useTheme } from "../../lib/theme";
 
 type Load = { state: "asking" } | { state: "ready"; bird: Bird } | { state: "unknown" } | { state: "offline" };
 
 export default function Player() {
+  const theme = useTheme();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const { settings } = useSettings();
@@ -178,11 +180,11 @@ export default function Player() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   stage: { flex: 1, minHeight: 150, alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: theme.surface, borderRadius: theme.radius + 4, padding: 20 },
   controls: { flexDirection: "row", alignItems: "center" },
   side: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
   sideText: { color: theme.accentSoft, fontFamily: theme.font.semibold, fontSize: 14 },
   play: { width: 84, height: 84, borderRadius: 42, backgroundColor: theme.ink, alignItems: "center", justifyContent: "center" },
   infoBtn: { width: 48, height: 48, alignItems: "center", justifyContent: "center", marginRight: 6 },
-});
+}));

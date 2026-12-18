@@ -8,22 +8,32 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { AboutIcon, BirdMark, GearIcon, HomeIcon, QrIcon } from "../components/icons";
-import { T } from "../components/ui";
+import { AboutIcon, GearIcon, HomeIcon, QrIcon } from "../components/icons";
+import { Wordmark } from "../components/ui";
 import i18n, { phoneLanguage } from "../i18n";
 import { SettingsProvider, useSettings } from "../lib/settings";
-import { theme } from "../lib/theme";
+import { useTheme } from "../lib/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function Root() {
-  const [fontsLoaded] = useFonts({ Outfit_400Regular, Outfit_600SemiBold, Outfit_700Bold });
+  // Both themes' fonts. The Fältdagbok ones are the same files as on the printed cards.
+  const [fontsLoaded] = useFonts({
+    Outfit_400Regular,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    CormorantGaramond_500Medium: require("../../assets/fonts/CormorantGaramond-Medium.ttf"),
+    CormorantGaramond_600SemiBold: require("../../assets/fonts/CormorantGaramond-SemiBold.ttf"),
+    CormorantGaramond_500MediumItalic: require("../../assets/fonts/CormorantGaramond-MediumItalic.ttf"),
+    Caveat_700Bold: require("../../assets/fonts/Caveat-Bold.ttf"),
+  });
   return <SettingsProvider>{fontsLoaded ? <App /> : null}</SettingsProvider>;
 }
 
 function App() {
   const { settings, ready } = useSettings();
   const { t } = useTranslation();
+  const theme = useTheme();
 
   // Follow the language setting ("auto" = the phone's language).
   useEffect(() => {
@@ -39,20 +49,20 @@ function App() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={theme.statusBar} />
       <Drawer
         drawerContent={(props) => <Menu {...props} />}
         screenOptions={{
           headerStyle: { backgroundColor: theme.bgTop },
           headerTintColor: theme.ink,
-          headerTitleStyle: { fontFamily: theme.font.semibold, fontSize: 18 },
+          headerTitleStyle: { fontFamily: theme.font.semibold, fontSize: theme.size.label + 2 },
           headerTitleAlign: "center",
           headerShadowVisible: false,
           drawerStyle: { backgroundColor: theme.sheet, width: 290 },
           drawerActiveBackgroundColor: theme.surface,
           drawerActiveTintColor: theme.ink,
           drawerInactiveTintColor: theme.ink,
-          drawerLabelStyle: { fontFamily: theme.font.semibold, fontSize: 16 },
+          drawerLabelStyle: { fontFamily: theme.font.semibold, fontSize: theme.size.label },
           drawerItemStyle: { borderRadius: theme.radius },
           sceneStyle: { backgroundColor: theme.bg },
           overlayColor: theme.dim,
@@ -81,11 +91,11 @@ function App() {
 }
 
 function Menu(props: DrawerContentComponentProps) {
+  const theme = useTheme();
   return (
     <DrawerContentScrollView {...props} contentContainerStyle={styles.menu}>
       <View style={styles.brand}>
-        <BirdMark size={38} color={theme.moon} eye={theme.sheet} />
-        <T kind="title">Kvitter</T>
+        <Wordmark birdSize={38} size={theme.size.title + 4} />
       </View>
       <DrawerItemList {...props} />
     </DrawerContentScrollView>

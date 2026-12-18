@@ -1,13 +1,15 @@
 import { useTranslation } from "react-i18next";
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CREDITS, LICENCE_URLS, creditFor, type Credit } from "../data/credits";
-import { theme } from "../lib/theme";
+import { makeStyles, useTheme } from "../lib/theme";
 import { CloseIcon } from "./icons";
 import { T } from "./ui";
 
 // The (i) sheet: licences and credits. It names the recordist and licence,
 // never the species, so opening it doesn't spoil the round.
 export function CreditsSheet({ visible, onClose, xc }: { visible: boolean; onClose: () => void; xc?: string }) {
+  const theme = useTheme();
+  const styles = useStyles();
   const { t } = useTranslation();
   const current = xc ? creditFor(xc) : undefined;
 
@@ -39,6 +41,8 @@ export function CreditsSheet({ visible, onClose, xc }: { visible: boolean; onClo
 }
 
 function CreditRow({ xc, recordist, licence }: Credit) {
+  const theme = useTheme();
+  const styles = useStyles();
   const url = LICENCE_URLS[licence];
   return (
     <View style={styles.row}>
@@ -53,7 +57,7 @@ function CreditRow({ xc, recordist, licence }: Credit) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   wrap: { flex: 1, justifyContent: "flex-end" },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: theme.dim },
   sheet: { maxHeight: "78%", backgroundColor: theme.sheet, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingTop: 10, gap: 10 },
@@ -63,4 +67,4 @@ const styles = StyleSheet.create({
   sub: { marginTop: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: theme.line, paddingVertical: 8 },
   chip: { backgroundColor: theme.accent, color: theme.onAccent, fontFamily: theme.font.bold, fontSize: 12, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: "hidden" },
-});
+}));

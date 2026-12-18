@@ -8,7 +8,7 @@ import { TorchIcon } from "../components/icons";
 import { Button, Screen, T } from "../components/ui";
 import { DEMO_CODE } from "../lib/birds";
 import { parseCardCode } from "../lib/qr";
-import { theme } from "../lib/theme";
+import { makeStyles, useTheme } from "../lib/theme";
 
 // The demo link shows in development builds (Expo Go), or when the web
 // preview is built with EXPO_PUBLIC_DEMO=1.
@@ -19,6 +19,8 @@ function buzz(type: Haptics.NotificationFeedbackType) {
 }
 
 export default function Scan() {
+  const theme = useTheme();
+  const styles = useStyles();
   const { t } = useTranslation();
   const [permission, requestPermission] = useCameraPermissions();
   const [focused, setFocused] = useState(false);
@@ -104,7 +106,7 @@ export default function Scan() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   ask: { justifyContent: "center", gap: 20, padding: 32 },
   cam: { flex: 1, margin: 16, marginBottom: 0, borderRadius: 24, overflow: "hidden", backgroundColor: "#0b0e22", alignItems: "center", justifyContent: "center" },
   frame: { width: 230, height: 230 },
@@ -113,4 +115,4 @@ const styles = StyleSheet.create({
   hint: { textAlign: "center", fontSize: 17 },
   torch: { alignSelf: "center", minHeight: 46, paddingVertical: 10, borderRadius: 999 },
   demo: { textDecorationLine: "underline", paddingVertical: 6 },
-});
+}));
