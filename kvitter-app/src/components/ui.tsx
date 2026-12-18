@@ -1,26 +1,35 @@
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 import { makeStyles, useTheme } from "../lib/theme";
 import { BirdMark } from "./icons";
 
 // The background behind every screen: night sky (Nattsång) or paper with
 // soft watercolour blooms like the card backs (Fältdagbok).
+// The background reaches under the phone's own buttons, but the content stops
+// above them (the bottom safe-area inset), like other Android and iPhone apps.
 export function Screen({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   const styles = useStyles();
+  const { bottom } = useSafeAreaInsets();
+  const content = (
+    <View style={[styles.screen, { paddingBottom: bottom }]}>
+      <View style={[styles.inner, style]}>{children}</View>
+    </View>
+  );
   if (t.name === "faltdagbok") {
     return (
       <View style={[styles.screen, { backgroundColor: t.bg }]}>
         <Blooms />
-        <View style={[styles.inner, style]}>{children}</View>
+        {content}
       </View>
     );
   }
   return (
     <LinearGradient colors={[t.bgTop, t.bg]} locations={[0, 0.6]} style={styles.screen}>
-      <View style={[styles.inner, style]}>{children}</View>
+      {content}
     </LinearGradient>
   );
 }
