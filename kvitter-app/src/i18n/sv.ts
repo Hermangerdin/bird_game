@@ -9,6 +9,7 @@ export const sv = {
     torchOff: "Släck ficklampan",
     permission: "Kvitter behöver kameran för att läsa QR-koden på korten.",
     allow: "Tillåt kameran",
+    unknown: "Inga uppgifter om inspelningen finns ännu.",
     demo: "Inget kort? Prova demoljudet",
   },
   play: {

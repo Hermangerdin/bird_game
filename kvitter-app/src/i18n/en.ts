@@ -11,6 +11,7 @@ export const en: typeof sv = {
     torchOff: "Torch off",
     permission: "Kvitter needs the camera to read the QR code on the cards.",
     allow: "Allow camera",
+    unknown: "No details about the recording yet.",
     demo: "No card? Try the demo sound",
   },
   play: {
